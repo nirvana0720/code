@@ -263,7 +263,7 @@ function isAnswerFilled(field, value) {
   return String(value).trim() !== ''
 }
 
-const OVERVIEW_IDLE_SECONDS = 30   // 總覽畫面閒置幾秒後自動返回
+const OVERVIEW_IDLE_SECONDS = 120  // 總覽畫面閒置幾秒後自動返回（2026-12-05 由 30 秒改為 2 分鐘）
 const FORM_IDLE_SECONDS = 300      // 填表畫面閒置幾秒後自動返回（長者填表需要較多時間）
 const SUCCESS_SECONDS = 3          // 報名成功提示停留秒數
 
@@ -2092,7 +2092,7 @@ function OverviewScreen({
       >
         完成，返回首頁
       </button>
-      <p className="text-center text-kiosk-sm text-gray-400 mt-3">{OVERVIEW_IDLE_SECONDS} 秒無操作自動返回</p>
+      <p className="text-center text-kiosk-sm text-gray-400 mt-3">{OVERVIEW_IDLE_SECONDS / 60} 分鐘無操作自動返回</p>
 
       {/* 代報親友 QR 小卡 Modal */}
       <FriendQRModal friend={viewingFriend} onClose={() => setViewingFriend(null)} />

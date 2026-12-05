@@ -565,7 +565,6 @@ export default function EventInfoTab({ saving, handleSaveInfo, form, setForm, ev
           setLocking(false)
           if (!success) { setSaveMsg(`❌ 操作失敗：${err}`); return }
           setEvent(ev => ({ ...ev, locked: newLocked, ...(newLocked ? { auto_lock_at: null } : {}) }))
-          if (!newLocked) setForm(f => ({ ...f, volunteer_open: false }))
           if (newLocked) setForm(f => ({ ...f, auto_lock_at: '' })) // 手動鎖定時資料庫已清空自動鎖定時間
           setSaveMsg(newLocked ? '🔒 已停止異動' : '🔓 已開放異動')
           setTimeout(() => setSaveMsg(''), 3000)
@@ -580,8 +579,8 @@ export default function EventInfoTab({ saving, handleSaveInfo, form, setForm, ev
       </button>
     </div>
 
-    {/* 義工開放模式（鎖定時才顯示，隨儲存設定一起送出） */}
-    {event.locked && (
+    {/* 義工開放模式（不論是否鎖定都顯示，可事先勾選；鎖定後才生效，隨儲存設定一起送出） */}
+    {(
       <div className="mt-2 ml-7 flex items-start gap-2">
         <input
           type="checkbox"
@@ -591,9 +590,11 @@ export default function EventInfoTab({ saving, handleSaveInfo, form, setForm, ev
           className="w-4 h-4 mt-0.5 accent-green-600 cursor-pointer"
         />
         <label htmlFor="volunteer_open" className="cursor-pointer">
-          <span className="block text-sm font-semibold text-gray-700">開放義工繼續報名</span>
+          <span className="block text-sm font-semibold text-gray-700">鎖定後自動開放義工繼續報名</span>
           <span className="block text-xs text-gray-500 mt-1">
-            勾選後，刷卡頁仍可報名，但身分別固定為「義工」。勾選後請按頂部「💾 儲存設定」。
+            {event.locked
+              ? '目前已生效：刷卡頁仍可報名，但身分別固定為「義工」，其他身分不行。勾選或取消後請按頂部「💾 儲存設定」。'
+              : '預設不勾。勾選後，活動被鎖定（手動或自動）時，身分別為「義工」的人仍可繼續報名，其他身分不行。現在不影響報名，勾選後請按頂部「💾 儲存設定」。'}
           </span>
         </label>
       </div>

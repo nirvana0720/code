@@ -250,7 +250,7 @@ export default function CheckinPage() {
     const regStudentIds = new Set(allRegs.map(r => r.student_id).filter(Boolean))
     const donorStudentIds = new Set(unregisteredDonors.map(d => d.student_id).filter(Boolean))
     return allStudents
-      .filter(st => st.active !== false && !regStudentIds.has(st.student_id) && !donorStudentIds.has(st.student_id))
+      .filter(st => !regStudentIds.has(st.student_id) && !donorStudentIds.has(st.student_id))
       .filter(st => {
         const cls = (st.student_classes ?? []).map(c => `${c.class_name}${c.group_name ?? ''}`).join(' ')
         return `${st.name} ${st.student_id} ${cls}`.toLowerCase().includes(q)
@@ -699,6 +699,9 @@ export default function CheckinPage() {
                       className="w-full text-left px-4 py-3 hover:bg-rose-100 active:bg-rose-200 transition-colors border-t border-rose-100"
                     >
                       <span className="font-semibold text-gray-800">{st.name}</span>
+                      {st.active === false && (
+                        <span className="ml-2 text-xs bg-gray-100 text-gray-500 border border-gray-300 rounded px-1.5 py-0.5">未在籍</span>
+                      )}
                       <div className="text-xs text-gray-500 mt-0.5 flex flex-wrap gap-2">
                         <span>編號：{st.student_id}</span>
                         {(st.student_classes ?? []).length > 0 && (

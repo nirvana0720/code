@@ -4,6 +4,8 @@ import { QRCodeSVG } from 'qrcode.react'
 import AdminLayout from '../../components/AdminLayout'
 import { getAllStudents, importStudents, setStudentActive, refreshClassRoster, deactivateStudentsByIds, updateStudentFull } from '../../lib/supabase'
 import { getBindingUrl } from '../../lib/lineBinding'
+import { getStaleClassSummary, removeStaleClasses, getMissingActiveStudents, deactivateStudents } from '../../lib/rosterCleanup'
+import RosterCleanupPanel from '../../components/RosterCleanupPanel'
 
 // ── 下載模板 ─────────────────────────────────────────────────
 function downloadTemplate() {
@@ -161,6 +163,12 @@ export default function StudentsPage() {
   const [rosterResult, setRosterResult] = useState(null)
   const [rosterError, setRosterError] = useState('')
   const rosterFileInputRef = useRef(null)
+  // 完整學期清除（勾選、預覽、確認；清除結果）
+  const [rosterFullTerm, setRosterFullTerm] = useState(false)
+  const [rosterDeactivateMissing, setRosterDeactivateMissing] = useState(false)
+  const [rosterPreview, setRosterPreview] = useState(null)
+  const [rosterConfirmed, setRosterConfirmed] = useState(false)
+  const [rosterCleanupResult, setRosterCleanupResult] = useState(null)
 
   // 單筆新增狀態
   const [addModal, setAddModal] = useState(false)
@@ -305,11 +313,60 @@ export default function StudentsPage() {
 
   function updateRosterItem(id, patch) {
     setRosterItems(prev => prev.map(it => it.id === id ? { ...it, ...patch } : it))
+    resetRosterPreview()
+  }
+
+  // 完整學期：檔案或勾選有變動，預覽就作廢，要重新預覽與確認
+  function resetRosterPreview() {
+    setRosterPreview(null)
+    setRosterConfirmed(false)
+  }
+
+  // 本次要保留的班名（使用者可能改過的名稱）、各班人數、出現過的學員編號
+  function collectRosterKeep() {
+    const perClass = new Map()
+    const ids = new Set()
+    for (const item of rosterItems.filter(it => !it.removed && !it.parseError)) {
+      const cn = (item.useCustom ? item.customClass : item.className).trim()
+      if (!cn) return { error: `「${item.fileName}」的班級名稱不可為空` }
+      if (!perClass.has(cn)) perClass.set(cn, new Set())
+      for (const s of item.students) {
+        perClass.get(cn).add(s.student_id)
+        ids.add(s.student_id)
+      }
+    }
+    return {
+      error: null,
+      names: [...perClass.keys()],
+      keep: [...perClass.entries()].map(([class_name, set]) => ({ class_name, count: set.size })),
+      ids: [...ids],
+    }
+  }
+
+  async function handleRosterPreview() {
+    const c = collectRosterKeep()
+    if (c.error) { setRosterError(c.error); return }
+    if (c.names.length === 0) { setRosterError('保留清單是空的，無法執行清除'); return }
+    setRosterError('')
+    setRosterConfirmed(false)
+    setRosterPreview({ loading: true })
+    const summary = await getStaleClassSummary(c.names)
+    if (!summary.success) { setRosterPreview({ error: summary.error }); return }
+    let missing = []
+    if (rosterDeactivateMissing) {
+      const m = await getMissingActiveStudents(c.ids)
+      if (!m.success) { setRosterPreview({ error: m.error }); return }
+      missing = m.students
+    }
+    setRosterPreview({ keep: c.keep, stale: summary.stale, missing })
   }
 
   async function handleRosterImport() {
+    const fullTerm = rosterFullTerm
+    if (fullTerm && (!rosterConfirmed || !rosterPreview?.keep)) return
     setRosterImporting(true)
     setRosterError('')
+    setRosterCleanupResult(null)
     const active = rosterItems.filter(it => !it.removed && !it.parseError)
     const results = []
     for (const item of active) {
@@ -322,9 +379,27 @@ export default function StudentsPage() {
       const { success, imported, error } = await refreshClassRoster(cn, item.students)
       results.push({ fileName: item.fileName, className: cn, success, imported, error })
     }
+    if (fullTerm) setRosterCleanupResult(await runRosterCleanup(results))
     setRosterImporting(false)
     setRosterResult(results)
     await load()
+  }
+
+  // 完整學期：全部檔案成功才清除舊班級，再（選擇性）標記未在籍；任何一步失敗就停
+  async function runRosterCleanup(results) {
+    const badFile = results.some(r => !r.success) || rosterItems.some(it => !it.removed && it.parseError)
+    if (badFile) return { skipped: '因為有檔案失敗，舊班級沒有清除' + (rosterDeactivateMissing ? '，也沒有標記未在籍' : '') }
+    const keepNames = results.map(r => r.className)
+    const rm = await removeStaleClasses(keepNames)
+    if (!rm.success) return { error: `清除舊班級失敗：${rm.error}` + (rosterDeactivateMissing ? '（未標記未在籍）' : '') }
+    const out = { removedClasses: rm.removedClasses, removedRows: rm.removedRows, deactivated: null }
+    if (rosterDeactivateMissing) {
+      const ids = (rosterPreview?.missing || []).map(m => m.student_id)
+      const d = await deactivateStudents(ids)
+      if (!d.success) return { ...out, error: `標記未在籍失敗：${d.error}` }
+      out.deactivated = d.count
+    }
+    return out
   }
 
   function closeRosterModal() {
@@ -332,6 +407,10 @@ export default function StudentsPage() {
     setRosterItems([])
     setRosterResult(null)
     setRosterError('')
+    setRosterFullTerm(false)
+    setRosterDeactivateMissing(false)
+    setRosterCleanupResult(null)
+    resetRosterPreview()
   }
 
   // ── 選檔後解析 ──────────────────────────────────────────
@@ -848,6 +927,20 @@ export default function StudentsPage() {
                         : `✗ ${r.className}（${r.fileName}）：${r.error}`}
                     </div>
                   ))}
+                  {rosterCleanupResult?.skipped && (
+                    <div className="text-sm px-3 py-2 rounded-lg bg-red-50 text-red-700">⚠ {rosterCleanupResult.skipped}</div>
+                  )}
+                  {rosterCleanupResult && !rosterCleanupResult.skipped && rosterCleanupResult.removedClasses !== undefined && (
+                    <div className="text-sm px-3 py-2 rounded-lg bg-orange-50 text-orange-800">
+                      {rosterCleanupResult.removedClasses > 0
+                        ? `已清除 ${rosterCleanupResult.removedClasses} 個舊班級（${rosterCleanupResult.removedRows} 筆）`
+                        : '沒有需要清除的舊班級'}
+                      {rosterCleanupResult.deactivated !== null && rosterCleanupResult.deactivated !== undefined && `；已將 ${rosterCleanupResult.deactivated} 位學員標為未在籍`}
+                    </div>
+                  )}
+                  {rosterCleanupResult?.error && (
+                    <div className="text-sm px-3 py-2 rounded-lg bg-red-50 text-red-700">⚠ {rosterCleanupResult.error}</div>
+                  )}
                 </div>
                 <button onClick={closeRosterModal} className="bg-amber-700 hover:bg-amber-800 text-white font-medium px-10 py-2.5 rounded-xl transition-colors">
                   關閉
@@ -976,17 +1069,39 @@ export default function StudentsPage() {
                   ))}
                 </div>
 
+                <RosterCleanupPanel
+                  fullTerm={rosterFullTerm}
+                  onFullTermChange={v => { setRosterFullTerm(v); if (!v) setRosterDeactivateMissing(false); resetRosterPreview() }}
+                  deactivateMissing={rosterDeactivateMissing}
+                  onDeactivateMissingChange={v => { setRosterDeactivateMissing(v); resetRosterPreview() }}
+                  preview={rosterPreview}
+                  confirmed={rosterConfirmed}
+                  onConfirmedChange={setRosterConfirmed}
+                  hasBadFile={rosterItems.some(it => !it.removed && it.parseError)}
+                  disabled={rosterImporting}
+                />
+
                 <div className="flex gap-3">
                   <button onClick={closeRosterModal} className="flex-1 border border-gray-300 text-gray-600 hover:bg-gray-50 font-medium py-2.5 rounded-xl transition-colors">
                     取消
                   </button>
-                  <button
-                    onClick={handleRosterImport}
-                    disabled={rosterImporting || rosterItems.every(it => it.removed || it.parseError)}
-                    className="flex-1 bg-amber-700 hover:bg-amber-800 text-white font-medium py-2.5 rounded-xl transition-colors disabled:opacity-50"
-                  >
-                    {rosterImporting ? '匯入中…' : '確認匯入'}
-                  </button>
+                  {rosterFullTerm && !rosterPreview?.keep ? (
+                    <button
+                      onClick={handleRosterPreview}
+                      disabled={rosterImporting || rosterPreview?.loading || rosterItems.every(it => it.removed || it.parseError)}
+                      className="flex-1 bg-orange-600 hover:bg-orange-700 text-white font-medium py-2.5 rounded-xl transition-colors disabled:opacity-50"
+                    >
+                      {rosterPreview?.loading ? '計算中…' : '預覽要清除的內容'}
+                    </button>
+                  ) : (
+                    <button
+                      onClick={handleRosterImport}
+                      disabled={rosterImporting || rosterItems.every(it => it.removed || it.parseError) || (rosterFullTerm && !rosterConfirmed)}
+                      className="flex-1 bg-amber-700 hover:bg-amber-800 text-white font-medium py-2.5 rounded-xl transition-colors disabled:opacity-50"
+                    >
+                      {rosterImporting ? '匯入中…' : '確認匯入'}
+                    </button>
+                  )}
                 </div>
               </>
             )}
@@ -1076,7 +1191,7 @@ export default function StudentsPage() {
                 {/* C：班級處理方式 */}
                 <div className="border border-gray-200 rounded-xl px-4 py-3 mb-3">
                   <p className="text-sm font-medium text-gray-700 mb-2">班級處理方式</p>
-                  <div className="flex gap-3">
+                  <div className="flex flex-col gap-2">
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input
                         type="radio"
@@ -1086,7 +1201,7 @@ export default function StudentsPage() {
                         onChange={() => setClassMode('replace')}
                         className="accent-amber-700"
                       />
-                      <span className="text-sm text-gray-700">覆蓋（以新檔案為準，替換舊資料）</span>
+                      <span className="text-sm text-gray-700">覆蓋：以這份檔案為準，這些學員原本的班級會被換掉</span>
                     </label>
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input
@@ -1097,7 +1212,7 @@ export default function StudentsPage() {
                         onChange={() => setClassMode('merge')}
                         className="accent-amber-700"
                       />
-                      <span className="text-sm text-gray-700">合併（保留原本資料，並新增匯入的資料）</span>
+                      <span className="text-sm text-gray-700">合併：只新增，不刪除原本的班級（只想補電話時用）</span>
                     </label>
                   </div>
                   {classMode === 'replace' && importRows.some(r => !r.class_name) && (
@@ -1108,8 +1223,10 @@ export default function StudentsPage() {
                   )}
                 </div>
 
-                {/* B：完整名單退場 */}
-                <div className="border border-orange-200 bg-orange-50 rounded-xl px-4 py-3 mb-4">
+                {/* B：完整名單退場（收進「進階」，預設收起） */}
+                <details className="border border-gray-200 rounded-xl px-4 py-3 mb-4" open={deactivateMissing || undefined}>
+                  <summary className="text-sm font-medium text-gray-600 cursor-pointer select-none">進階</summary>
+                  <div className="border border-orange-200 bg-orange-50 rounded-xl px-4 py-3 mt-2">
                   <label className="flex items-start gap-2 cursor-pointer">
                     <input
                       type="checkbox"
@@ -1124,9 +1241,13 @@ export default function StudentsPage() {
                       <p className="text-xs text-orange-600 mt-0.5">
                         只有當這份檔案包含本學期所有在籍學員時才勾選。
                       </p>
+                      <p className="text-xs text-orange-600 mt-0.5">
+                        勾了之後，沒出現在這份檔案裡的人會變成未在籍，後台就找不到他們。
+                      </p>
                     </div>
                   </label>
-                </div>
+                  </div>
+                </details>
 
                 <div className="flex gap-3">
                   <button

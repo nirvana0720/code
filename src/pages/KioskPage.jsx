@@ -862,7 +862,7 @@ export default function KioskPage() {
     }
     logRegistrationChange({
       registrationId, eventId: event.event_id, eventName: event.name,
-      studentName: `${name}(${student.name} 親友)`,
+      studentName: `${name}（${student.name} 親友）`,
       studentId: null, hostStudentId: student.student_id,
       changeType: 'created', oldAnswers: null,
       newAnswers: friendAnswersForLog,
@@ -921,10 +921,19 @@ export default function KioskPage() {
         ...(phone ? { guest_phone: phone } : {}),
         ...friendAnswers,
       }
+      const oldFr = friendRegistrations.find(fr => fr.registration_id === editingFriendRegId)
+      const oldAnswers = oldFr ? { ...oldFr.answers } : null
       const { success, error } = await kioskUpdateRegistration(editingFriendRegId, newAnswers, friendIsDriver)
       if (!success) {
         setPhase('friend_form'); setErrorMsg(error || '送出失敗'); startFormTimer(); return
       }
+      // 寫異動紀錄（排車異動提醒、LINE 異動通知都看這裡；不 await，不阻斷流程）
+      logRegistrationChange({
+        registrationId: editingFriendRegId, eventId: event.event_id, eventName: event.name,
+        studentName: `${name}（${student.name} 親友）`,
+        studentId: null, hostStudentId: student.student_id,
+        changeType: 'modified', oldAnswers, newAnswers,
+      })
       // 更新本地 friendRegistrations
       setFriendRegistrations(prev => prev.map(fr =>
         fr.registration_id === editingFriendRegId ? { ...fr, answers: newAnswers } : fr

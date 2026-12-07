@@ -3,8 +3,8 @@
 // 鐵律：這一區出任何錯都不能影響刷卡報名 → 外層包錯誤邊界，壞掉就整區不顯示。
 // 刷卡頁會載入這個檔：不可 import chart.js 或 src/components/dashboard/ 底下任何東西。
 import { Component, useMemo } from 'react'
-import LeaderEventCard from './LeaderEventCard'
-import { buildLeaderPanelView } from '../../lib/dashboard/leaderView'
+import LeaderRoleSection from './LeaderRoleSection'
+import { buildLeaderPanelView, shouldCollapseRoles } from '../../lib/dashboard/leaderView'
 
 class SilentBoundary extends Component {
   constructor(props) {
@@ -22,9 +22,14 @@ class SilentBoundary extends Component {
   }
 }
 
+// 每換一份 overview 加一，當作職務區塊的 key 前綴（換人時收合狀態重來）
+let overviewGen = 0
+
 function PanelContent({ overview, today, onToggle }) {
   const view = useMemo(() => buildLeaderPanelView(overview, today || new Date()), [overview, today])
+  const gen = useMemo(() => ++overviewGen, [overview])
   if (!view) return null
+  const collapse = shouldCollapseRoles(view)
 
   return (
     <section className="mb-6 border-2 border-blue-200 bg-blue-50 rounded-2xl p-4 space-y-5">
@@ -34,15 +39,9 @@ function PanelContent({ overview, today, onToggle }) {
         <p key={`m${i}`} className="text-kiosk-sm text-gray-600 bg-white border border-gray-200 rounded-xl px-3 py-2">{text}</p>
       ))}
 
+      {/* 兼 2 個以上職務：每個職務收合成摘要列；換人（overview 換掉）時 key 換新，全部回到收合 */}
       {view.roles.map(r => (
-        <div key={r.key} className="space-y-3">
-          <p className="text-kiosk-base font-semibold text-blue-800">{r.title}</p>
-          {r.cards.length === 0
-            ? <p className="text-kiosk-sm text-gray-500">目前沒有進行中的活動</p>
-            : r.cards.map((card, i) => (
-              <LeaderEventCard key={card.eventId || i} card={card} isClassLeader={r.isClassLeader} onToggle={onToggle} />
-            ))}
-        </div>
+        <LeaderRoleSection key={`${gen}|${r.key}`} role={r} collapsible={collapse} defaultOpen={false} onToggle={onToggle} />
       ))}
     </section>
   )

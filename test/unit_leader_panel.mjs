@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import {
   shouldShowLeaderPanel, roleTitle, missingRoleText, deadlineText, barWidth, percentText,
-  buildLeaderPanelView,
+  buildLeaderPanelView, shouldCollapseRoles, roleSummaryLines,
 } from '../src/lib/dashboard/leaderView.js'
 
 let pass = 0, fail = 0
@@ -109,6 +109,36 @@ test('活動資料格式怪：名單不是陣列當成空的、非物件活動�
   const v = buildLeaderPanelView({ roles: [classLeader([{ name: 'X', registrations: 'oops', sessions: 5 }, null, 'bad'])] }, TODAY)
   assert.equal(v.roles[0].cards.length, 1)
   assert.equal(v.roles[0].cards[0].registered, 0)
+})
+
+test('職務收合：1 個職務不收合，2 個以上收合', () => {
+  const one = buildLeaderPanelView({ roles: [classLeader([ev()])], missing_roles: [] }, TODAY)
+  const two = buildLeaderPanelView({ roles: [classLeader([ev()]), groupLeader([])], missing_roles: [] }, TODAY)
+  assert.equal(shouldCollapseRoles(one), false)
+  assert.equal(shouldCollapseRoles(two), true)
+  assert.equal(shouldCollapseRoles(null), false)
+  // 只有找不到的班：沒有職務，不收合
+  assert.equal(shouldCollapseRoles(buildLeaderPanelView({ roles: [], missing_roles: [{ class_name: 'A' }] }, TODAY)), false)
+})
+test('roleSummaryLines：每場活動一行「已報名／在籍（百分比）」，數字取自卡片', () => {
+  const view = buildLeaderPanelView({ roles: [classLeader([ev({ name: '八關齋戒戒會', roster_count: 15, registrations: ev().registrations.slice(0, 2) }), ev({ event_id: 'e2', name: '測試', roster_count: 15, registrations: [] })])], missing_roles: [] }, TODAY)
+  assert.deepEqual(roleSummaryLines(view.roles[0]).map(l => [l.name, l.text]), [['八關齋戒戒會', '2／15（13%）'], ['測試', '0／15（0%）']])
+})
+test('roleSummaryLines：在籍 0 時只寫「已報名 N 人」', () => {
+  const view = buildLeaderPanelView({ roles: [classLeader([ev({ roster_count: 0 })])], missing_roles: [] }, TODAY)
+  assert.equal(roleSummaryLines(view.roles[0])[0].text, '已報名 3 人')
+})
+test('roleSummaryLines：沒有進行中活動', () => {
+  const view = buildLeaderPanelView({ roles: [classLeader([])], missing_roles: [] }, TODAY)
+  assert.deepEqual(roleSummaryLines(view.roles[0]).map(l => l.text), ['目前沒有進行中的活動'])
+  assert.deepEqual(roleSummaryLines(null).map(l => l.text), ['目前沒有進行中的活動'])
+})
+test('roleSummaryLines：名稱很長照原樣給（畫面用 truncate 收掉），數字欄不受影響', () => {
+  const long = '一二三四五六七八九十'.repeat(5)
+  const view = buildLeaderPanelView({ roles: [classLeader([ev({ name: long })])], missing_roles: [] }, TODAY)
+  const [line] = roleSummaryLines(view.roles[0])
+  assert.equal(line.name, long)
+  assert.equal(line.text, '3／10（30%）')
 })
 
 console.log(`\n刷卡頁幹部區：${pass} 通過，${fail} 失敗`)

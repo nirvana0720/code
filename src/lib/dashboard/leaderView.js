@@ -60,3 +60,28 @@ export function buildLeaderPanelView(overview, today = new Date()) {
   const missing = asArray(overview.missing_roles).map(missingRoleText)
   return { roles, missing }
 }
+
+/** 兼 2 個以上職務時，每個職務預設收合成一列摘要；只有 1 個職務直接展開 */
+export function shouldCollapseRoles(view) {
+  return asArray(view?.roles).length >= 2
+}
+
+/**
+ * 職務摘要列：每場進行中活動一行 { key, name, text }。
+ * 數字一律取 buildLeaderCard 已算好的 registered／roster／rate；在籍為 0 時只寫「已報名 N 人」。
+ * 沒有進行中活動 → [{ key: 'none', name: '', text: '目前沒有進行中的活動' }]
+ * role：buildLeaderPanelView 回傳的 roles[i]（含 cards）
+ */
+export function roleSummaryLines(role) {
+  const cards = asArray(role?.cards)
+  if (!cards.length) return [{ key: 'none', name: '', text: '目前沒有進行中的活動' }]
+  return cards.map((card, i) => {
+    const pct = percentText(card?.rate)
+    const registered = card?.registered ?? 0
+    return {
+      key: card?.eventId || `c${i}`,
+      name: card?.name || '',
+      text: pct ? `${registered}／${card?.roster ?? 0}（${pct}）` : `已報名 ${registered} 人`,
+    }
+  })
+}

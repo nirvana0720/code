@@ -7,3 +7,6 @@ dist.tmp*
 *.local
 vite.config.js.timestamp-*.mjs
 test/config.json
+
+# Claude Code 本機設定（含電腦路徑與測試資料，不上傳）
+.claude/

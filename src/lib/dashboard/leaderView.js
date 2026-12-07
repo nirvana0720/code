@@ -44,13 +44,15 @@ export function percentText(rate) {
 
 /**
  * 整區畫面資料；不顯示時回 null。
- * 回傳 { roles: [{ key, title, isClassLeader, cards: [buildLeaderCard 結果…] }], missing: [文字…] }
+ * 回傳 { roles: [{ key, title, className, groupName, isClassLeader, cards: [buildLeaderCard 結果…] }], missing: [文字…] }
  */
 export function buildLeaderPanelView(overview, today = new Date()) {
   if (!shouldShowLeaderPanel(overview)) return null
   const roles = asArray(overview.roles).map((role, i) => ({
     key: `${role?.class_name || ''}|${role?.group_name || ''}|${i}`,
     title: roleTitle(role),
+    className: role?.class_name || '',
+    groupName: role?.group_name || null,
     isClassLeader: role?.role === 'class_leader',
     // 格式怪的活動（不是物件）略過；名單、場次不是陣列時當成空的
     cards: asArray(role?.events)
@@ -84,4 +86,16 @@ export function roleSummaryLines(role) {
       text: pct ? `${registered}／${card?.roster ?? 0}（${pct}）` : `已報名 ${registered} 人`,
     }
   })
+}
+
+/** 展開框最下方收起按鈕的文字：「▲ 收起 日間中級班」／「▲ 收起 夜間高級二 女1組」 */
+export function collapseLabel(role) {
+  const cls = role?.className ?? role?.class_name ?? ''
+  const grp = role?.groupName ?? role?.group_name ?? null
+  return `▲ 收起 ${grp ? `${cls} ${grp}` : cls}`.trim()
+}
+
+/** 一次只展開一個職務：點已展開的 → 全部收起（null）；點別的 → 換成它 */
+export function nextOpenKey(current, clicked) {
+  return current === clicked ? null : clicked
 }

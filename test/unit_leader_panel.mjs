@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import {
   shouldShowLeaderPanel, roleTitle, missingRoleText, deadlineText, barWidth, percentText,
-  buildLeaderPanelView, shouldCollapseRoles, roleSummaryLines,
+  buildLeaderPanelView, shouldCollapseRoles, roleSummaryLines, collapseLabel, nextOpenKey,
 } from '../src/lib/dashboard/leaderView.js'
 
 let pass = 0, fail = 0
@@ -139,6 +139,19 @@ test('roleSummaryLines：名稱很長照原樣給（畫面用 truncate 收掉）
   const [line] = roleSummaryLines(view.roles[0])
   assert.equal(line.name, long)
   assert.equal(line.text, '3／10（30%）')
+})
+
+test('collapseLabel：班長只寫班名、學長寫班名＋組名', () => {
+  const view = buildLeaderPanelView({ roles: [classLeader([]), groupLeader([])], missing_roles: [] }, TODAY)
+  assert.equal(collapseLabel(view.roles[0]), '▲ 收起 夜間高級二')
+  assert.equal(collapseLabel(view.roles[1]), '▲ 收起 夜間高級二 女1組')
+  // 也接受資料庫原始格式（class_name／group_name）
+  assert.equal(collapseLabel({ class_name: '日間中級班', group_name: null }), '▲ 收起 日間中級班')
+})
+test('nextOpenKey：點同一個 → 全部收起；點別的 → 換成別的', () => {
+  assert.equal(nextOpenKey(null, 'a'), 'a')
+  assert.equal(nextOpenKey('a', 'a'), null)
+  assert.equal(nextOpenKey('a', 'b'), 'b')
 })
 
 console.log(`\n刷卡頁幹部區：${pass} 通過，${fail} 失敗`)

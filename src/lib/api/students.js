@@ -323,3 +323,42 @@ export async function getStudentForAdd(studentId) {
   if (error) return { student: null, error: error.message }
   return { student: data ?? null, error: null }
 }
+
+// ─── 刪除學員（只限沒有任何紀錄的學員）─────────────────────────
+// registrations.student_id 是 ON DELETE SET NULL（刪了報名會變無名訪客）；
+// host_student_id、event_donors.student_id 沒有外鍵（刪了會留下對不到人的資料）→ 這三項有任何一筆就不准刪。
+// student_classes、relationship_members 是 ON DELETE CASCADE，會一起刪掉（預期行為）。
+
+/**
+ * 查詢學員是否有會阻擋刪除的紀錄（只算筆數，不取資料）
+ * @returns {{ registrations: number|null, hosted: number|null, donors: number|null, error: string|null }}
+ */
+export async function getStudentDeleteBlockers(studentId) {
+  const countOf = (table, column) =>
+    supabase.from(table).select('*', { count: 'exact', head: true }).eq(column, studentId)
+  const [r1, r2, r3] = await Promise.all([
+    countOf('registrations', 'student_id'),
+    countOf('registrations', 'host_student_id'),
+    countOf('event_donors', 'student_id'),
+  ])
+  const err = r1.error || r2.error || r3.error
+  if (err) return { registrations: null, hosted: null, donors: null, error: err.message }
+  return { registrations: r1.count ?? 0, hosted: r2.count ?? 0, donors: r3.count ?? 0, error: null }
+}
+
+/**
+ * 刪除學員：函式內再查一次 getStudentDeleteBlockers，三項都是 0 才刪
+ * @returns {{ success: boolean, error: string|null }}
+ */
+export async function deleteStudent(studentId) {
+  const blockers = await getStudentDeleteBlockers(studentId)
+  if (blockers.error) return { success: false, error: blockers.error }
+  if (blockers.registrations > 0 || blockers.hosted > 0 || blockers.donors > 0) {
+    return { success: false, error: 'HAS_RECORDS' }
+  }
+  // 加 select 取回被刪的列：RLS 擋住時 Supabase 不會報錯、只會刪 0 筆，要自己判斷
+  const { data, error } = await supabase.from('students').delete().eq('student_id', studentId).select('student_id')
+  if (error) return { success: false, error: error.message }
+  if (!data || data.length === 0) return { success: false, error: 'NOT_DELETED' }
+  return { success: true, error: null }
+}

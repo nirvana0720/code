@@ -94,6 +94,8 @@ export {
   getAllStudents,
   generateSelfStudentId,
   getStudentForAdd,
+  getStudentDeleteBlockers,
+  deleteStudent,
 } from './api/students'
 
 export {

@@ -23,6 +23,7 @@ export {
   kioskCheckinOtherTransport,
   setRegistrationIsDriver,
   submitFriendRegistration,
+  getLeaderOverview,
 } from './api/kioskPublic'
 
 export {

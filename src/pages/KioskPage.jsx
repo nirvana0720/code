@@ -14,6 +14,7 @@ import {
   kioskCancelRegistration,
   logRegistrationChange,
   submitFriendRegistration,
+  getLeaderOverview,
 } from '../lib/supabase'
 import DynamicForm from '../components/DynamicForm'
 import CameraScanner from '../components/CameraScanner'
@@ -21,6 +22,7 @@ import StudentApprovalNote, { ApprovalRejectedChip, isApprovalRejected } from '.
 import { isDriverFromAnswers } from '../lib/registrationHelpers'
 import { getVisibleRequiredFields } from '../lib/attendDateHelpers'
 import ManualIdInput from '../components/kiosk/ManualIdInput'
+import LeaderClassPanel from '../components/kiosk/LeaderClassPanel'
 import { normalizeScanInput } from '../lib/studentIdHelpers'
 
 
@@ -285,6 +287,9 @@ export default function KioskPage() {
   // 對外公開排車資訊：{ eventId: { up?: {car_name,car_type,display}, down?: {...} } }
   // 只有 event.show_transport_to_public=true 且學員已被排入車輛時才會有值
   const [carAssignments, setCarAssignments] = useState({})
+  // 我負責的班級（班長／學長）：另外查、不等它；leaderSidRef 記目前刷卡者，用來丟掉過時的結果
+  const [leaderOverview, setLeaderOverview] = useState(null)
+  const leaderSidRef = useRef('')
 
   // 填表狀態（選擇某場活動後）
   const [selectedItem, setSelectedItem] = useState(null) // { event, fields }
@@ -400,6 +405,12 @@ export default function KioskPage() {
     if (!code) return
     setPhase('loading')
     const eventIds = eventItems.map(i => i.event.event_id)
+    // 幹部區：不 await、不放進 Promise.all，失敗靜默；回來時已換人或回首頁就丟掉
+    setLeaderOverview(null); leaderSidRef.current = code
+    getLeaderOverview(code).then(({ data, error }) => {
+      if (error) console.warn('[我負責的班級] 讀取失敗：', error)
+      else if (leaderSidRef.current === code) setLeaderOverview(data)
+    }).catch(e => console.warn('[我負責的班級] 讀取失敗：', e))
 
     // 學員資料、報名狀態、代報親友三項並行查詢，減少等待時間
     const [studentResult, statusResult, friendResult] = await Promise.all([
@@ -1137,6 +1148,7 @@ export default function KioskPage() {
     setSessionFieldsState([])
     setSessionSelections({})
     setSessionSubAnswers({})
+    setLeaderOverview(null); leaderSidRef.current = ''
     setPhase(eventItems.length ? 'idle' : 'no_event')
   }
 
@@ -1204,6 +1216,7 @@ export default function KioskPage() {
             onEditFriend={handleEditFriend}
             onStartFriendFlow={handleStartFriendFlow}
             onDone={reset}
+            leaderPanel={<LeaderClassPanel overview={leaderOverview} onToggle={startIdleTimer} />}
           />
         )}
 
@@ -1534,7 +1547,7 @@ function OverviewScreen({
   showSuccess, successEventName,
   cancellingEventId, errorMsg, onSelectEvent, onRequestCancel, onConfirmCancel,
   cancellingFriendRegId, onRequestCancelFriend, onCancelFriend,
-  onEditFriend, onStartFriendFlow, onDone,
+  onEditFriend, onStartFriendFlow, onDone, leaderPanel = null,
 }) {
   // 把代報親友依活動分組（同一場活動的親友列在一起）
   const friendsByEvent = friendRegistrations.reduce((acc, fr) => {
@@ -2022,6 +2035,9 @@ function OverviewScreen({
           </div>
         )
       })()}
+
+      {/* 我負責的班級（班長／學長才有；見 components/kiosk/LeaderClassPanel.jsx） */}
+      {leaderPanel}
 
       {/* 完成按鈕 */}
       <button

@@ -49,8 +49,10 @@ export default defineConfig({
     rollupOptions: {
       output: {
         // 圖表工具包固定切成 chartjs-*.js（只有看板頁用到；PWA 預存清單排除這個檔名）
+        // 只放 chart.js 本體與它的依賴 @kurkle；react-chartjs-2 不放進來——它依賴 react，
+        // 放進來會把 react 一起拉進這個 chunk，變成主程式（刷卡頁）也要靜態載入它（第 3 批曾發生）。
         manualChunks(id) {
-          if (/node_modules[\\/](chart\.js|react-chartjs-2|@kurkle)[\\/]/.test(id)) return 'chartjs'
+          if (/node_modules[\\/](chart\.js|@kurkle)[\\/]/.test(id)) return 'chartjs'
         },
       },
     },

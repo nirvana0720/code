@@ -349,3 +349,20 @@ export async function submitFriendRegistration(
   if (data?.success === false) return { registrationId: null, error: data.error }
   return { registrationId: data?.registration_id ?? null, error: null }
 }
+
+// ─── 刷卡頁「我負責的班級」（綜合看板 第 4 批）──────────────────
+
+/**
+ * 班長／學長負責的班（組）在進行中活動的報名狀況（只有遮名，不含完整姓名與聯絡資料）
+ * 任何錯誤都不 throw：失敗回 { data: null, error }，刷卡報名流程照舊。
+ * @returns {{ data: { roles: Array, missing_roles: Array }|null, error: string|null }}
+ */
+export async function getLeaderOverview(studentId) {
+  try {
+    const { data, error } = await supabase.rpc('kiosk_get_leader_overview', { p_student_id: studentId })
+    if (error) return { data: null, error: error.message }
+    return { data: data || null, error: null }
+  } catch (e) {
+    return { data: null, error: e?.message || String(e) }
+  }
+}

@@ -12,6 +12,7 @@ import {
 import CameraScanner from '../../components/CameraScanner'
 import { printDonorTicket } from '../../lib/printAgent'
 import { isBlockedByApproval } from '../../lib/approvalApi'
+import { normalizeScanInput } from '../../lib/studentIdHelpers'
 
 const IDLE_SECONDS = 5 // 成功/失敗畫面停留秒數
 
@@ -347,7 +348,10 @@ export default function CheckinPage() {
     printDonorTicket({ name, donor: d, donorFields, eventName: event?.name, copies: printCopies })
   }
 
-  async function handleScan(scanned) {
+  async function handleScan(rawScanned) {
+    // 小寫、空白、全形都先正規化（學員編號可能是字母開頭，例 A115001）；報名 QR 的 UUID 原樣保留
+    const scanned = normalizeScanInput(rawScanned)
+    if (!scanned) return
     // 活動資料尚未載入完（例如頁面剛重新載入）時 isMulti 會誤判為 false，
     // 導致多場次活動的報到被寫進舊的整體欄位。載入完成前一律不處理刷卡。（2026-10-13）
     if (!event) {

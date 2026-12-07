@@ -43,14 +43,25 @@ async function replyMessage(replyToken: string, text: string) {
   }
 }
 
-// 學員手動輸入學員編號完成綁定：純數字才查表，查無/非數字都回同一句提示；查到就直接覆蓋 line_user_id
+// 學員手動輸入學員編號完成綁定：先 normalize（去空白、全形轉半形、轉大寫），
+// 符合「純數字」或「一個英文字母＋數字」（非在籍學員自動編號，例 A115001）才查表，
+// 查無/格式不符都回同一句提示；查到就直接覆蓋 line_user_id
+// （normalize 規則與前端 src/lib/studentIdHelpers.js 的 normalizeStudentId 相同）
+function normalizeStudentId(raw: string): string {
+  return String(raw ?? '')
+    .trim()
+    .replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+}
+
 async function handleTextMessage(db: ReturnType<typeof createClient>, event: any) {
   const replyToken = event.replyToken
   const userId = event.source?.userId
-  const text = String(event.message?.text ?? '').trim()
+  const text = normalizeStudentId(String(event.message?.text ?? ''))
   if (!replyToken || !userId) return
 
-  if (!/^\d+$/.test(text)) {
+  if (!/^[A-Z]?\d+$/.test(text)) {
     await replyMessage(replyToken, NOT_FOUND_TEXT)
     return
   }

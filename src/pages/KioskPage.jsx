@@ -20,6 +20,9 @@ import CameraScanner from '../components/CameraScanner'
 import StudentApprovalNote, { ApprovalRejectedChip, isApprovalRejected } from '../components/approval/StudentApprovalNote'
 import { isDriverFromAnswers } from '../lib/registrationHelpers'
 import { getVisibleRequiredFields } from '../lib/attendDateHelpers'
+import ManualIdInput from '../components/kiosk/ManualIdInput'
+import { normalizeScanInput } from '../lib/studentIdHelpers'
+
 
 // ── QR 小卡（代報親友報到用）──────────────────────────────
 // 把 DOM 中的 <svg> 載成 <img> 物件（內部用，給 canvas drawImage）
@@ -390,8 +393,11 @@ export default function KioskPage() {
   // ── 刷卡後查詢 ────────────────────────────────────────────
   // opts.manual：true 表示是「手動輸入學員編號」觸發的查詢（而非刷卡／掃 QR），
   // 查無此人時要顯示不同的提示文案（提醒可能是打錯字）。
-  async function handleScan(code, opts = {}) {
+  async function handleScan(rawCode, opts = {}) {
     const { manual = false } = opts
+    // 小寫、空白、全形都先正規化（學員編號可能是字母開頭，例 A115001）；報名 QR 的 UUID 原樣保留
+    const code = normalizeScanInput(rawCode)
+    if (!code) return
     setPhase('loading')
     const eventIds = eventItems.map(i => i.event.event_id)
 
@@ -1310,38 +1316,6 @@ function IdleScreen({ onOpenCamera, onScanImage, onManualSubmit }) {
   const [scanning, setScanning] = useState(false)
   const [imgError, setImgError] = useState('')
 
-  // 2026-08-30：手動輸入學員編號（沒帶卡、或卡片刷不出來時的備援入口）
-  // 效果等同刷卡／掃 QR，只是用打字取代掃描。
-  const [manualOpen, setManualOpen] = useState(false)
-  const [manualValue, setManualValue] = useState('')
-  const manualInputRef = useRef(null)
-
-  function openManual() {
-    setManualOpen(true)
-    setTimeout(() => manualInputRef.current?.focus(), 50)
-  }
-
-  function closeManual() {
-    setManualOpen(false)
-    setManualValue('')
-  }
-
-  function handleManualChange(e) {
-    // 學員編號目前都是純數字，限制輸入避免手滑打到英文或符號
-    setManualValue(e.target.value.replace(/\D/g, ''))
-  }
-
-  function submitManual() {
-    const v = manualValue.trim()
-    if (!v) return
-    onManualSubmit(v)
-    closeManual()
-  }
-
-  function handleManualKeyDown(e) {
-    if (e.key === 'Enter') submitManual()
-  }
-
   async function handleFileChange(e) {
     const file = e.target.files?.[0]
     if (!file) return
@@ -1488,55 +1462,7 @@ function IdleScreen({ onOpenCamera, onScanImage, onManualSubmit }) {
         )}
 
         {/* 2026-08-30：手動輸入學員編號（沒帶卡／刷不出來時的備援入口，前台學員自己也能用） */}
-        {!manualOpen ? (
-          <button
-            onClick={openManual}
-            className="flex items-center gap-4 w-full px-6 py-4 rounded-2xl font-semibold shadow-sm active:scale-95 transition-transform"
-            style={{backgroundColor:'white', border:'2px solid #C9A96E', color:'#2E0E1F'}}
-          >
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2E0E1F" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="2" y="6" width="20" height="12" rx="2"/>
-              <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h12"/>
-            </svg>
-            <span className="text-kiosk-base">手動輸入學員編號</span>
-          </button>
-        ) : (
-          <div
-            className="w-full rounded-2xl p-4 flex flex-col gap-3"
-            style={{backgroundColor:'white', border:'2px solid #C9A96E'}}
-          >
-            <p className="text-kiosk-sm font-bold text-left" style={{color:'#2E0E1F'}}>手動輸入學員編號</p>
-            <input
-              ref={manualInputRef}
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              value={manualValue}
-              onChange={handleManualChange}
-              onKeyDown={handleManualKeyDown}
-              placeholder="例如 105018901"
-              className="w-full text-center font-mono text-kiosk-lg tracking-widest rounded-xl px-3 py-3 border-2 focus:outline-none"
-              style={{borderColor:'#e5ddd0', color:'#2E0E1F', backgroundColor:'#FBF8F2'}}
-            />
-            <div className="flex gap-3">
-              <button
-                onClick={closeManual}
-                className="flex-1 py-3 rounded-xl font-semibold text-kiosk-sm"
-                style={{backgroundColor:'#f2efe8', color:'#6b7280'}}
-              >
-                返回
-              </button>
-              <button
-                onClick={submitManual}
-                disabled={manualValue.trim().length === 0}
-                className="flex-1 py-3 rounded-xl font-semibold text-kiosk-sm text-white disabled:opacity-40"
-                style={{backgroundColor:'#2E0E1F'}}
-              >
-                確認
-              </button>
-            </div>
-          </div>
-        )}
+        <ManualIdInput onSubmit={onManualSubmit} />
       </div>
     </div>
   )

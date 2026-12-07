@@ -1,6 +1,8 @@
 // 學員管理（軟刪除、匯入、名冊）
 // （由 src/lib/supabase.js 拆出；全站請照舊從 src/lib/supabase.js import）
 import { supabase, chunk } from './client'
+import { SELF_ID_PREFIX } from '../../config/studentId'
+import { rocYearTaipei, nextSelfId } from '../studentIdHelpers'
 
 async function fetchAllRows(makeQuery, pageSize = 1000) {
   let from = 0
@@ -281,4 +283,43 @@ export async function getAllStudents(search = '') {
   })
   if (error) return { students: [], error: error.message }
   return { students: data, error: null }
+}
+
+// ─── 非在籍學員自動編號（後台「新增學員」）───────────────────
+
+/**
+ * 產生下一個非在籍學員編號：前綴（src/config/studentId.js）＋民國年＋流水號，例 A115007
+ * 只查「前綴＋今年民國年」開頭的 student_id，交給 nextSelfId 算出下一號（不寫入資料庫）
+ * @returns {{ studentId: string|null, lastId: string|null, error: string|null }}
+ */
+export async function generateSelfStudentId() {
+  const head = `${SELF_ID_PREFIX}${rocYearTaipei()}`
+  const { data, error } = await fetchAllRows((from, to) =>
+    supabase
+      .from('students')
+      .select('student_id')
+      .like('student_id', `${head}%`)
+      .order('student_id', { ascending: true })
+      .range(from, to)
+  )
+  if (error) return { studentId: null, lastId: null, error: error.message }
+  const ids = (data ?? []).map(r => r.student_id)
+  const studentId = nextSelfId(ids, SELF_ID_PREFIX, rocYearTaipei())
+  const n = Number(studentId.slice(head.length)) - 1
+  const lastId = n > 0 ? head + String(n).padStart(3, '0') : null
+  return { studentId, lastId, error: null }
+}
+
+/**
+ * 新增學員送出前查一次編號是否已存在（含在籍／非在籍，含班級），避免 importStudents 的 upsert 蓋掉別人
+ * @returns {{ student: object|null, error: string|null }}
+ */
+export async function getStudentForAdd(studentId) {
+  const { data, error } = await supabase
+    .from('students')
+    .select('student_id, name, active, student_classes ( class_name, group_name )')
+    .eq('student_id', studentId)
+    .maybeSingle()
+  if (error) return { student: null, error: error.message }
+  return { student: data ?? null, error: null }
 }

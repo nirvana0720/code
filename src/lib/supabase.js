@@ -92,6 +92,8 @@ export {
   refreshClassRoster,
   deactivateStudentsByIds,
   getAllStudents,
+  generateSelfStudentId,
+  getStudentForAdd,
 } from './api/students'
 
 export {

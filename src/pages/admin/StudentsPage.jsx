@@ -6,6 +6,7 @@ import { getAllStudents, importStudents, setStudentActive, refreshClassRoster, d
 import { getBindingUrl } from '../../lib/lineBinding'
 import { getStaleClassSummary, removeStaleClasses, getMissingActiveStudents, deactivateStudents } from '../../lib/rosterCleanup'
 import RosterCleanupPanel from '../../components/RosterCleanupPanel'
+import AddStudentModal from '../../components/students/AddStudentModal'
 
 // ── 下載模板 ─────────────────────────────────────────────────
 function downloadTemplate() {
@@ -128,8 +129,6 @@ async function exportStudents() {
 }
 
 // ── 主頁面 ──────────────────────────────────────────────────
-const EMPTY_FORM = { student_id: '', name: '', class_name: '', group_name: '' }
-
 export default function StudentsPage() {
   const [students, setStudents] = useState([])
   const [search, setSearch] = useState('')
@@ -170,16 +169,8 @@ export default function StudentsPage() {
   const [rosterConfirmed, setRosterConfirmed] = useState(false)
   const [rosterCleanupResult, setRosterCleanupResult] = useState(null)
 
-  // 單筆新增狀態
+  // 單筆新增（視窗內容見 components/students/AddStudentModal.jsx）
   const [addModal, setAddModal] = useState(false)
-  const [addForm, setAddForm] = useState(EMPTY_FORM)
-  const [addError, setAddError] = useState('')
-  const [addSaving, setAddSaving] = useState(false)
-  const [addSuccess, setAddSuccess] = useState(false)
-
-  // 單筆衝突詢問 modal
-  const [conflictModal, setConflictModal] = useState(false)
-  const [pendingAddRow, setPendingAddRow] = useState(null)
 
   // 編輯學員狀態（點學員姓名開啟，可改姓名/電話/班級）
   const [editModal, setEditModal] = useState(false)
@@ -475,54 +466,6 @@ export default function StudentsPage() {
     setDeactivateMissing(false)
   }
 
-  // ── 單筆新增 ──────────────────────────────────────────────
-  function openAddModal() {
-    setAddForm(EMPTY_FORM)
-    setAddError('')
-    setAddSuccess(false)
-    setAddModal(true)
-  }
-
-  function closeAddModal() {
-    setAddModal(false)
-    setConflictModal(false)
-    setPendingAddRow(null)
-  }
-
-  async function doAddStudent(row, mode) {
-    setAddSaving(true)
-    const { success, error } = await importStudents([row], { classMode: mode })
-    setAddSaving(false)
-    if (!success) return setAddError(`儲存失敗：${error}`)
-    setAddSuccess(true)
-    await load()
-  }
-
-  async function handleAddStudent(e) {
-    e.preventDefault()
-    const { student_id, name, class_name, group_name } = addForm
-    if (!student_id.trim()) return setAddError('學員編號為必填')
-    if (!name.trim()) return setAddError('姓名為必填')
-
-    setAddError('')
-
-    const row = {
-      student_id: student_id.trim(),
-      name: name.trim(),
-      class_name: class_name.trim(),
-      group_name: group_name.trim(),
-    }
-
-    // 判斷是否已有班級 → 詢問合併或覆蓋
-    const existing = students.find(s => s.student_id === row.student_id)
-    if (existing && existing.student_classes && existing.student_classes.length > 0) {
-      setPendingAddRow(row)
-      setConflictModal(true)
-      return
-    }
-
-    await doAddStudent(row, 'replace')
-  }
 
   // ── 編輯學員（點姓名開啟）──────────────────────────────────
   function openEditModal(student) {
@@ -592,156 +535,7 @@ export default function StudentsPage() {
   return (
     <AdminLayout>
       {/* ── 單筆新增 Modal ── */}
-      {addModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6">
-
-            {/* 班級衝突詢問 */}
-            {conflictModal ? (
-              <div>
-                <h3 className="text-lg font-bold text-gray-800 mb-2">學員已有班級紀錄</h3>
-                <p className="text-sm text-gray-600 mb-5">
-                  「{pendingAddRow?.name}」目前已有班級。請選擇處理方式：
-                </p>
-                <div className="flex flex-col gap-3">
-                  <button
-                    disabled={addSaving}
-                    onClick={async () => {
-                      setConflictModal(false)
-                      await doAddStudent(pendingAddRow, 'merge')
-                      setPendingAddRow(null)
-                    }}
-                    className="w-full bg-green-600 hover:bg-green-700 text-white font-medium py-2.5 rounded-xl transition-colors disabled:opacity-50"
-                  >
-                    合併（保留原班級，加上這個新班級）
-                  </button>
-                  <button
-                    disabled={addSaving}
-                    onClick={async () => {
-                      setConflictModal(false)
-                      await doAddStudent(pendingAddRow, 'replace')
-                      setPendingAddRow(null)
-                    }}
-                    className="w-full bg-red-500 hover:bg-red-600 text-white font-medium py-2.5 rounded-xl transition-colors disabled:opacity-50"
-                  >
-                    覆蓋（清掉原班級，只留這次填的）
-                  </button>
-                  <button
-                    onClick={() => { setConflictModal(false); setPendingAddRow(null) }}
-                    className="w-full border border-gray-300 text-gray-600 hover:bg-gray-50 font-medium py-2.5 rounded-xl transition-colors"
-                  >
-                    取消
-                  </button>
-                </div>
-                {addError && (
-                  <p className="text-sm text-red-500 bg-red-50 border border-red-200 rounded-lg px-3 py-2 mt-3">
-                    {addError}
-                  </p>
-                )}
-              </div>
-            ) : addSuccess ? (
-              <div className="text-center py-8">
-                <div className="text-5xl mb-4">✅</div>
-                <p className="text-xl font-bold text-gray-800 mb-2">新增完成</p>
-                <p className="text-gray-500 mb-6">
-                  學員「<span className="font-medium text-amber-700">{addForm.name}</span>」已儲存
-                </p>
-                <div className="flex gap-3">
-                  <button
-                    onClick={() => { setAddSuccess(false); setAddForm(EMPTY_FORM) }}
-                    className="flex-1 border border-gray-300 text-gray-600 hover:bg-gray-50 font-medium py-2.5 rounded-xl transition-colors"
-                  >
-                    繼續新增
-                  </button>
-                  <button
-                    onClick={closeAddModal}
-                    className="flex-1 bg-amber-700 hover:bg-amber-800 text-white font-medium py-2.5 rounded-xl transition-colors"
-                  >
-                    關閉
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <>
-                <h3 className="text-lg font-bold text-gray-800 mb-5">新增學員</h3>
-                <form onSubmit={handleAddStudent} className="flex flex-col gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      學員編號 <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={addForm.student_id}
-                      onChange={e => setAddForm(f => ({ ...f, student_id: e.target.value }))}
-                      placeholder="例：115005662"
-                      className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-400"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      姓名 <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={addForm.name}
-                      onChange={e => setAddForm(f => ({ ...f, name: e.target.value }))}
-                      placeholder="例：王大明"
-                      className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">班級</label>
-                    <input
-                      type="text"
-                      value={addForm.class_name}
-                      onChange={e => setAddForm(f => ({ ...f, class_name: e.target.value }))}
-                      placeholder="例：初級日間班（可留空）"
-                      className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">組別</label>
-                    <input
-                      type="text"
-                      value={addForm.group_name}
-                      onChange={e => setAddForm(f => ({ ...f, group_name: e.target.value }))}
-                      placeholder="例：1 組（可留空）"
-                      className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
-                    />
-                  </div>
-
-                  {addError && (
-                    <p className="text-sm text-red-500 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-                      {addError}
-                    </p>
-                  )}
-
-                  <p className="text-xs text-gray-400">
-                    若學員編號已存在且已有班級，會詢問要合併或覆蓋
-                  </p>
-
-                  <div className="flex gap-3 mt-1">
-                    <button
-                      type="button"
-                      onClick={closeAddModal}
-                      className="flex-1 border border-gray-300 text-gray-600 hover:bg-gray-50 font-medium py-2.5 rounded-xl transition-colors"
-                    >
-                      取消
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={addSaving}
-                      className="flex-1 bg-amber-700 hover:bg-amber-800 text-white font-medium py-2.5 rounded-xl transition-colors disabled:opacity-50"
-                    >
-                      {addSaving ? '儲存中…' : '儲存'}
-                    </button>
-                  </div>
-                </form>
-              </>
-            )}
-          </div>
-        </div>
-      )}
+      {addModal && <AddStudentModal onClose={() => setAddModal(false)} onSaved={() => load()} />}
 
       {/* ── 編輯學員 Modal ── */}
       {editModal && editForm && (
@@ -1337,7 +1131,7 @@ export default function StudentsPage() {
         </div>
         <div className="flex flex-col items-center gap-1">
           <button
-            onClick={openAddModal}
+            onClick={() => setAddModal(true)}
             className="bg-amber-700 hover:bg-amber-800 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
           >
             ＋ 新增學員

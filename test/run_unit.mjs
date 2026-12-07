@@ -19,3 +19,6 @@ console.log('')
 await import('./unit_student_id.mjs')
 console.log('')
 await import('./unit_student_delete.mjs')
+
+console.log('')
+await import('./unit_event_retention.mjs')

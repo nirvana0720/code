@@ -56,6 +56,16 @@ export async function updateEvent(eventId, payload) {
  * 警告：此動作不可復原
  */
 export async function deleteEvent(eventId) {
+  // 防呆：有任何報名就不准永久刪除（請改用封存）
+  const { count, error: cntErr } = await supabase
+    .from('registrations')
+    .select('registration_id', { count: 'exact', head: true })
+    .eq('event_id', eventId)
+  if (cntErr) return { success: false, error: `確認報名筆數失敗：${cntErr.message}` }
+  if ((count || 0) > 0) {
+    return { success: false, error: `此活動還有 ${count} 筆報名，不能永久刪除，請改用「封存活動」` }
+  }
+
   // 依序刪除關聯資料，避免 FK 約束
   const steps = [
     { table: 'registration_changes', col: 'event_id' },
@@ -67,6 +77,54 @@ export async function deleteEvent(eventId) {
     const { error } = await supabase.from(table).delete().eq(col, eventId)
     if (error) return { success: false, error: `刪除 ${table} 失敗：${error.message}` }
   }
+  return { success: true, error: null }
+}
+
+/**
+ * 封存活動：清單與報名頁隱藏，資料全部保留，可取消封存。
+ * 記下封存前的 status，並把 status 設成 closed（前台刷卡／公開活動頁因此自動隱藏）。
+ */
+export async function archiveEvent(eventId) {
+  const { data: ev, error: getErr } = await supabase
+    .from('events')
+    .select('status, archived_at')
+    .eq('event_id', eventId)
+    .single()
+  if (getErr) return { success: false, error: getErr.message }
+  if (ev?.archived_at) return { success: true, error: null }
+
+  const { error } = await supabase
+    .from('events')
+    .update({
+      archived_prev_status: ev?.status || null,
+      status: 'closed',
+      archived_at: new Date().toISOString(),
+    })
+    .eq('event_id', eventId)
+  if (error) return { success: false, error: error.message }
+  return { success: true, error: null }
+}
+
+/**
+ * 取消封存：status 還原成封存前的狀態（沒有紀錄就用 closed），清空兩個封存欄位。
+ */
+export async function unarchiveEvent(eventId) {
+  const { data: ev, error: getErr } = await supabase
+    .from('events')
+    .select('archived_prev_status')
+    .eq('event_id', eventId)
+    .single()
+  if (getErr) return { success: false, error: getErr.message }
+
+  const { error } = await supabase
+    .from('events')
+    .update({
+      status: ev?.archived_prev_status || 'closed',
+      archived_at: null,
+      archived_prev_status: null,
+    })
+    .eq('event_id', eventId)
+  if (error) return { success: false, error: error.message }
   return { success: true, error: null }
 }
 

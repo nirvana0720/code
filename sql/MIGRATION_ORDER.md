@@ -214,6 +214,12 @@
 |------|------|------|
 | 94 | `add_car_change_ack.sql` | 新增 `registration_changes.car_acked_at TIMESTAMPTZ`（可空，排車頁「排車後異動提醒」按「已確認」的時間）。只加欄位，不加觸發器、不加新表、不改權限（沿用 authenticated 完整存取／anon 只能 INSERT）；既有資料零影響。**先跑這支再部署前端**：前端讀不到這個欄位時排車頁照常運作，只是不顯示提醒 |
 
+## 第十九階段：活動封存＋報名個資保存期限（2026-12-07）
+
+| 順序 | 檔案 | 說明 |
+|------|------|------|
+| 95 | `rpc_events.sql` → `add_event_archive_and_retention.sql` | **執行順序（單一正確順序，沒有循環依賴）：先重跑第 84 項 `rpc_events.sql`**（主檔原地新增 `snapshot_event_stats(uuid)`、`purge_expired_event_data(boolean)`，皆 SECURITY DEFINER、已 REVOKE PUBLIC／anon／authenticated；plpgsql 執行時才檢查資料表，表還沒建也能先建函式），**再跑 `add_event_archive_and_retention.sql`**（`events` 加 `archived_at`／`archived_prev_status`／`purged_at`；新表 `event_stats_snapshots`、`event_purge_log`，RLS：authenticated 只能讀、anon 無權限；最後排 pg_cron 工作 `purge_expired_event_data` 每天台北 03:17 執行，排上時函式已存在）。保存期限：一般活動結束滿 3 年、定期活動（`is_recurring`）結束滿 3 個月，常數在 `rpc_events.sql` 的 `purge_expired_event_data` 開頭，分院要改就改那裡。⚠️ **排程第一次執行前先跑 `preview_event_purge.sql`**（只預覽、不刪除）確認會清掉哪些活動；不同意就先 `SELECT cron.unschedule('purge_expired_event_data');`。⚠️ **先跑 SQL 再部署前端**：前端活動清單會讀 `archived_at`／`purged_at`，欄位不存在時封存按鈕會失敗。測試專案可用 `test_event_retention.sql`＋`test_event_retention_cleanup.sql` 驗證（**只能在測試專案跑**） |
+
 ### 不需要執行的檔案（一次性測試／除錯用，已在正式環境清除）
 
 `debug_identity_values.sql`、`test_dormitory_chore_tabs.sql`、`test_dormitory_chore_tabs_cleanup.sql`、

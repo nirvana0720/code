@@ -191,7 +191,17 @@ WITH checks(seq, migration_file, note, ok) AS (
 
   (94, 'add_car_change_ack.sql',
    'registration_changes.car_acked_at 欄位存在（排車後報名異動提醒，2026-12-07）',
-   EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='registration_changes' AND column_name='car_acked_at'))
+   EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='registration_changes' AND column_name='car_acked_at')),
+
+  (95, 'rpc_events.sql → add_event_archive_and_retention.sql',
+   'events.archived_at／archived_prev_status／purged_at 欄位、event_stats_snapshots／event_purge_log 表、函式 snapshot_event_stats／purge_expired_event_data、pg_cron 有 purge_expired_event_data 工作（活動封存＋報名個資保存期限，2026-12-07；❌ 時先跑 rpc_events.sql 再跑 add_event_archive_and_retention.sql）',
+   (SELECT count(*) = 3 FROM information_schema.columns
+     WHERE table_name='events' AND column_name IN ('archived_at','archived_prev_status','purged_at'))
+   AND to_regclass('public.event_stats_snapshots') IS NOT NULL
+   AND to_regclass('public.event_purge_log') IS NOT NULL
+   AND to_regproc('snapshot_event_stats') IS NOT NULL
+   AND to_regproc('purge_expired_event_data') IS NOT NULL
+   AND EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'purge_expired_event_data'))
 )
 SELECT
   seq AS "順序",

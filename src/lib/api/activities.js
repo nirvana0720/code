@@ -13,6 +13,7 @@ export async function getPublicActivities() {
     .eq('show_on_activities', true)
     .neq('event_id', CANARY_EVENT_ID) // 排除 canary 監控假活動，防呆（canary 目前預設不會勾 show_on_activities，但保險起見一併排除）
     .or(`date_end.is.null,date_end.gte.${today}`)
+    .is('archived_at', null) // 已封存的活動不出現在公開活動頁（2026-12-07）
     .order('date_start', { ascending: true })
   if (error) return { data: null, error: error.message }
   return { data, error: null }

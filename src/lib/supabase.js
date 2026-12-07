@@ -30,6 +30,8 @@ export {
   createEvent,
   updateEvent,
   deleteEvent,
+  archiveEvent,
+  unarchiveEvent,
   toggleEventLock,
   getEventFields,
   saveEventFields,

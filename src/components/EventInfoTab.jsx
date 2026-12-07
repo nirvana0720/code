@@ -5,6 +5,7 @@ import EventSessionFieldsPanel from './EventSessionFieldsPanel'
 import EventSessionsPanel from './EventSessionsPanel'
 import ApprovalSettings from './approval/ApprovalSettings'
 import AutoLockSetting from './AutoLockSetting'
+import EventArchiveSection from './events/EventArchiveSection'
 
 const UP_SLOT_CHOICES = ['上午', '中午', '下午']
 const DOWN_SLOT_CHOICES = ['上午', '中午', '下午', '晚上']
@@ -640,25 +641,16 @@ export default function EventInfoTab({ saving, handleSaveInfo, form, setForm, ev
       )}
     </div>
 
-    {/* 刪除活動（移至最下方，降權為灰色） */}
-    <div className="mt-8 rounded-xl border border-gray-200 bg-gray-50 p-4 flex items-start gap-3">
-      <div className="flex-1 text-xs text-gray-500">
-        <p className="font-medium text-gray-600">刪除活動</p>
-        <p className="mt-0.5">
-          刪除後，活動設定、動態欄位與所有報名紀錄將永久移除，無法復原。
-          {registrations.length > 0 && (
-            <span className="text-red-500"> 目前有 {registrations.length} 筆報名紀錄。</span>
-          )}
-        </p>
-      </div>
-      <button
-        disabled={deleting}
-        onClick={handleDeleteEvent}
-        className="shrink-0 text-xs font-medium px-3 py-1.5 rounded-lg border border-gray-300 text-gray-500 bg-white hover:bg-gray-100 hover:text-red-600 hover:border-red-300 transition-colors disabled:opacity-50"
-      >
-        {deleting ? '刪除中…' : '🗑 刪除活動'}
-      </button>
-    </div>
+    {/* 封存活動／取消封存／永久刪除（只有 0 筆報名才可永久刪除） */}
+    <EventArchiveSection
+      event={event}
+      setEvent={setEvent}
+      setForm={setForm}
+      setSaveMsg={setSaveMsg}
+      registrationCount={registrations.length}
+      deleting={deleting}
+      handleDeleteEvent={handleDeleteEvent}
+    />
     </>
   )
 }

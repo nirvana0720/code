@@ -43,6 +43,8 @@ import GuestRegistrationModal from '../../components/GuestRegistrationModal'
 import StudentRegistrationModal from '../../components/StudentRegistrationModal'
 import QrCodeModal from '../../components/QrCodeModal'
 import BatchPrintModal from '../../components/BatchPrintModal'
+import SaveAsTemplateButton from '../../components/SaveAsTemplateButton'
+import { purgedNoticeText } from '../../lib/eventRetention'
 
 import {
   STATUS_LABEL, formatFieldValue, getDisplayName,
@@ -681,6 +683,13 @@ export default function EventDetailPage() {
         <span className="text-gray-800 font-medium">{event.name}</span>
       </div>
 
+      {/* 已依保存期限清除報名資料 */}
+      {event.purged_at && (
+        <div className="mb-4 rounded-xl border border-gray-200 bg-gray-100 px-4 py-3 text-sm text-gray-600">
+          {purgedNoticeText(event)}
+        </div>
+      )}
+
       {/* 標題列 */}
       <div className="flex items-center justify-between mb-5 gap-3">
         <h2 className="text-xl font-bold text-gray-800 min-w-0 truncate">{event.name}</h2>
@@ -802,6 +811,17 @@ export default function EventDetailPage() {
             >
               ＋ 新增欄位
             </button>
+            <SaveAsTemplateButton
+              eventId={id}
+              eventName={event.name}
+              multiSession={!!event.multi_session}
+              fields={fields}
+              setSaveMsg={setSaveMsg}
+              onSaved={async () => {
+                const { templates: t } = await getTemplates()
+                setTemplates(t || [])
+              }}
+            />
             {templates.map(tmpl => (
               <button
                 key={tmpl.template_id}

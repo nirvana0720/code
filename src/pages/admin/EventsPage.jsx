@@ -5,6 +5,8 @@ import { supabase, getAllEvents, createEvent, getMyEvents, saveEventFields, save
 import { DEFAULT_TEMPLATES } from '../../lib/defaultEventTemplates'
 import FieldRow from '../../components/FieldRow'
 import { useAuth } from '../../lib/auth'
+import ArchivedEventsList from '../../components/events/ArchivedEventsList'
+import { isArchived } from '../../lib/eventRetention'
 
 const STATUS_LABEL = { draft: '草稿', active: '進行中', closed: '已關閉' }
 const STATUS_COLOR = {
@@ -17,6 +19,7 @@ export default function EventsPage() {
   const navigate = useNavigate()
   const { isAdmin, user } = useAuth()
   const [events, setEvents] = useState([])
+  const [archivedEvents, setArchivedEvents] = useState([]) // 已封存活動（只在「已封存」分頁顯示）
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState({ name: '', date_start: '', date_end: '', location: '', status: 'active', event_type: 'mountain', is_dharma: false, has_donor_notify: false, multi_session: false, multi_day_transport: false, multi_slot_transport: false, show_on_activities: true })
@@ -63,13 +66,14 @@ export default function EventsPage() {
     setLoading(true)
     if (isAdmin) {
       const [{ events }, { templates }, { volunteers: vols }] = await Promise.all([getAllEvents({ excludeCanary: true }), getRecurringTemplates(), getVolunteers()])
-      setEvents(events)
+      setEvents((events || []).filter(e => !isArchived(e)))
+      setArchivedEvents((events || []).filter(isArchived))
       setRecurringTemplates(templates || [])
       setVolunteers(vols || [])
     } else {
       // 義工只能看到師父指定的活動
       const { events } = await getMyEvents(user?.id)
-      setEvents(events)
+      setEvents((events || []).filter(e => !isArchived(e))) // 已封存的活動不給義工看
     }
     setLoading(false)
   }
@@ -79,9 +83,21 @@ export default function EventsPage() {
     if (!window.confirm(`確定要刪除選取的 ${selectedRecurring.size} 筆定期活動嗎？此動作無法復原。`)) return
     setDeletingRecurring(true)
     const ids = [...selectedRecurring]
-    const { error } = await supabase.from('events').delete().in('event_id', ids)
+    // 2026-12-07：有報名紀錄的定期活動不刪（與 deleteEvent 防呆一致），只刪 0 筆報名的
+    const { data: regRows, error: regErr } = await supabase
+      .from('registrations').select('event_id').in('event_id', ids)
+    if (regErr) { setDeletingRecurring(false); alert('無法確認報名紀錄，已取消刪除，請稍後再試。'); console.warn('[handleDeleteRecurring]', regErr.message); return }
+    const hasRegs = new Set((regRows || []).map(r => r.event_id))
+    const deletable = ids.filter(id => !hasRegs.has(id))
+    let error = null
+    if (deletable.length > 0) {
+      ({ error } = await supabase.from('events').delete().in('event_id', deletable))
+    }
     setDeletingRecurring(false)
-    if (error) { alert('刪除失敗：' + error.message); return }
+    if (error) { alert('刪除失敗，請稍後再試。'); console.warn('[handleDeleteRecurring]', error.message); return }
+    if (hasRegs.size > 0) {
+      alert(`已刪除 ${deletable.length} 筆。\n另有 ${hasRegs.size} 筆有報名紀錄，沒有刪除：報名個資會在活動結束 3 個月後自動清除；若不想在清單看到，可進入活動按「封存活動」。`)
+    }
     setSelectedRecurring(new Set())
     load()
   }
@@ -626,6 +642,7 @@ export default function EventsPage() {
           puyi:     nonRecurring.filter(e => e.location_tag === 'puyi'),
           recurring: events.filter(e => e.is_recurring),
           other:    nonRecurring.filter(e => !e.location_tag || (e.location_tag !== 'zhongtai' && e.location_tag !== 'puyi')),
+          archived: archivedEvents,
         }
         return (
           <div className="flex gap-1 mb-0 border-b border-gray-200">
@@ -634,6 +651,7 @@ export default function EventsPage() {
               { key: 'puyi',     label: '精舍', color: 'text-amber-700' },
               { key: 'recurring',label: '定期', color: 'text-teal-700' },
               { key: 'other',    label: '其他', color: 'text-gray-600' },
+              ...(isAdmin ? [{ key: 'archived', label: '已封存', color: 'text-gray-500' }] : []),
             ].map(tab => (
               <button
                 key={tab.key}
@@ -655,7 +673,7 @@ export default function EventsPage() {
       })()}
 
       {/* 子頁籤：時間分類（定期除外） */}
-      {!loading && activeTab !== 'recurring' && (
+      {!loading && activeTab !== 'recurring' && activeTab !== 'archived' && (
         <div className="flex gap-1 mb-4 bg-gray-50 px-3 pt-2 pb-0 border-b border-gray-200">
           {[
             { key: 'ongoing', label: '進行中' },
@@ -679,6 +697,8 @@ export default function EventsPage() {
       {/* 活動列表 */}
       {loading ? (
         <p className="text-gray-400 text-sm py-8 text-center">載入中…</p>
+      ) : activeTab === 'archived' ? (
+        <ArchivedEventsList events={archivedEvents} onChanged={load} />
       ) : events.length === 0 ? (
         <div className="text-center py-16 text-gray-400">
           <p className="text-4xl mb-3">📋</p>

@@ -24,6 +24,14 @@ export default defineConfig({
       workbox: {
         // 快取所有靜態資源，讓 PWA 在弱網環境也能運作
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
+        // 推動看板／分享看板與圖表工具包不預先下載（刷卡平板用不到；點進看板時再線上載入）
+        // 檔名規則見下方 build.rollupOptions.output.manualChunks 與 App.jsx 的 React.lazy
+        globIgnores: [
+          '**/assets/DashboardPage-*.js',
+          '**/assets/PublicDashboardPage-*.js',
+          '**/assets/DashboardView-*.js',
+          '**/assets/chartjs-*.js',
+        ],
         // 新版 SW 安裝後立刻接管，不等舊頁面關閉
         skipWaiting: true,
         clientsClaim: true,
@@ -36,5 +44,15 @@ export default defineConfig({
         ]
       }
     })
-  ]
+  ],
+  build: {
+    rollupOptions: {
+      output: {
+        // 圖表工具包固定切成 chartjs-*.js（只有看板頁用到；PWA 預存清單排除這個檔名）
+        manualChunks(id) {
+          if (/node_modules[\\/](chart\.js|react-chartjs-2|@kurkle)[\\/]/.test(id)) return 'chartjs'
+        },
+      },
+    },
+  },
 })

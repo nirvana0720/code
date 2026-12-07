@@ -26,6 +26,7 @@ import ActivityDetailPage from './pages/ActivityDetailPage'
 
 // 推動看板含圖表工具包（chart.js），動態載入：報名頁、刷卡頁不會下載
 const DashboardPage = lazy(() => import('./pages/admin/DashboardPage'))
+const PublicDashboardPage = lazy(() => import('./pages/PublicDashboardPage'))
 const Loading = <div className="p-8 text-center text-gray-500">讀取中…</div>
 
 export default function App() {
@@ -92,6 +93,11 @@ export default function App() {
 
           {/* 公開：坡務小組長查詢頁（不需登入，用 token 驗身） */}
           <Route path="/chore-checkin/:token" element={<ChoreCheckinPage />} />
+
+          {/* 公開：分享看板（不需登入，用 token 驗身；不出現任何人名） */}
+          <Route path="/dashboard-share/:token" element={
+            <Suspense fallback={Loading}><PublicDashboardPage /></Suspense>
+          } />
 
           {/* 公開：活動介紹頁 */}
           <Route path="/activities" element={<ActivitiesPage />} />

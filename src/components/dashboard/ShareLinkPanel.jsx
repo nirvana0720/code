@@ -67,8 +67,6 @@ export default function ShareLinkPanel() {
       {open && (
         <div className="px-4 pb-4 space-y-3 border-t border-gray-100 pt-3">
           <p className="text-sm text-gray-500">沒有後台帳號的人用這條網址就能看進行中活動的推動狀況（不會出現任何人名）。全系統只有一條，作廢後舊網址立刻失效。</p>
-          {/* TODO（綜合看板第 3 批）：分享頁上線後移除下面這行 */}
-          <p className="text-sm text-gray-400">分享頁將於下一版開放</p>
 
           {loading && <p className="text-sm text-gray-500">讀取中…</p>}
           {error && (

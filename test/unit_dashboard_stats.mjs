@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import {
   filterBySession, composition, volunteerStats, weeklyNew, deadlineInfo, projection, cancelStats,
   buildTimeline, buildDailyNew, alignCompare, buildClassTable, crossClassCount, buildLeaderCard,
-  summarizeDashboard, buildExportRows, toTaipeiDate,
+  summarizeDashboard, buildExportRows, toTaipeiDate, chartStartDate, chartEndDate,
 } from '../src/lib/dashboard/stats.js'
 
 let pass = 0, fail = 0
@@ -224,8 +224,8 @@ test('沒有任何報名：數字都是 0，不出錯', () => {
   assert.equal(s.total, 0)
   assert.equal(s.cancels.total, 0)
   assert.equal(s.composition.total, 0)
-  assert.equal(s.timeline.points.at(-1).count, 0)
-  assert.equal(s.timeline.points[0].date, '2026-11-20')  // 起點＝活動建立日
+  assert.deepEqual(s.timeline.points, [])  // 沒有任何紀錄：不畫圖（畫面顯示「目前還沒有報名」）
+  assert.deepEqual(s.dailyNew, [])
   assert.equal(s.classTable.classes.every(c => c.registered === 0), true)
 })
 
@@ -332,6 +332,60 @@ test('匯出資料：總數、各班與各組、非在籍／訪客列', () => {
   assert.ok(out.classRows.some(r => r[0] === '初級班' && r[1] === '第1組' && r[3] === 1))
   assert.ok(out.classRows.some(r => r[0] === '非在籍／訪客' && r[3] === 1))
   assert.deepEqual(out.sessions, [])
+})
+
+test('趨勢圖起點：最早報名往前推 3 天', () => {
+  const rows = [row({ registered_at: tp('2026-12-03') }), row({ registered_at: tp('2026-12-05') })]
+  assert.equal(chartStartDate(rows, []), '2026-11-30')
+  const s = summarizeDashboard({ event, rows, net_cancels: [], roster }, { today: '2026-12-07' })
+  assert.equal(s.timeline.points[0].date, '2026-11-30')
+  assert.equal(s.dailyNew[0].date, '2026-11-30')
+  assert.equal(s.timeline.points.at(-1).date, '2026-12-07')
+})
+test('趨勢圖起點：有更早的淨取消 created_at 時以它為準', () => {
+  const rows = [row({ registered_at: tp('2026-12-03') })]
+  const nc = [cancel({ created_at: tp('2026-11-28'), cancelled_at: tp('2026-12-01') }), cancel({ created_at: null })]
+  assert.equal(chartStartDate(rows, nc), '2026-11-25')
+})
+test('趨勢圖起點：沒有報名也沒有取消 → null', () => {
+  assert.equal(chartStartDate([], []), null)
+  assert.equal(chartStartDate([], [cancel({ created_at: null })]), null)
+})
+test('趨勢圖終點：已結束的活動停在活動結束日；未結束停在今天', () => {
+  const ended = { ...event, date_start: '2026-12-01', date_end: '2026-12-02' }
+  assert.equal(chartEndDate(ended, '2026-12-07'), '2026-12-02')
+  assert.equal(chartEndDate({ ...ended, date_end: null }, '2026-12-07'), '2026-12-01')
+  assert.equal(chartEndDate(event, '2026-12-07'), '2026-12-07')
+  const s = summarizeDashboard({ event: ended, rows: [row({ registered_at: tp('2026-11-25') })], net_cancels: [], roster }, { today: '2026-12-07' })
+  assert.equal(s.timeline.points.at(-1).date, '2026-12-02')
+  assert.equal(s.dailyNew.at(-1).date, '2026-12-02')
+})
+test('趨勢圖起點改變不影響預估（仍以活動建立日判斷開放滿 7 天）', () => {
+  // 活動 11/20 建立，第一筆報名 12/05：圖從 12/02 開始，但預估照樣算（開放已滿 7 天）
+  const rows = [row({ registered_at: tp('2026-12-05') }), row({ registered_at: tp('2026-12-06') })]
+  const s = summarizeDashboard({ event, rows, net_cancels: [], roster }, { today: '2026-12-07' })
+  assert.equal(s.timeline.points[0].date, '2026-12-02')
+  assert.deepEqual(s.projection, projection(rows, event, '2026-12-07'))
+  assert.ok(s.projection && s.projection.projected >= 2)
+})
+test('匯出資料：沒有身分別欄位 → 義工、應有義工、各班義工欄都是「—」', () => {
+  const data = { event: { ...event, has_identity_field: false }, roster, rows: [member('初級班', '第1組'), row({ is_guest: true })], net_cancels: [], sessions: [] }
+  const out = buildExportRows(data, { today: '2026-12-07' })
+  assert.deepEqual(out.summary.find(r => r[0] === '義工'), ['義工', '—'])
+  assert.deepEqual(out.summary.find(r => r[0] === '應有義工'), ['應有義工', '—'])
+  assert.ok(out.classRows.every(r => r[6] === '—'))
+  const out2 = buildExportRows({ ...data, event }, { today: '2026-12-07' })
+  assert.ok(out2.classRows.every(r => typeof r[6] === 'number'))
+})
+test('匯出資料：多場次工作表名稱用民國年日期', () => {
+  const data = {
+    event: { ...event, multi_session: true }, roster, net_cancels: [],
+    rows: [member('初級班', '第1組', { session_ids: ['s1'] })],
+    sessions: [{ session_id: 's1', name: '梁皇寶懺第一卷', date: '2026-10-11' }, { session_id: 's2', name: '第二卷', date: null }],
+  }
+  const out = buildExportRows(data, { today: '2026-12-07' })
+  assert.deepEqual(out.sessions.map(s => s.label), ['115-10-11 梁皇寶懺第一卷', '第二卷'])
+  assert.deepEqual(out.sessions[0].summary[0], ['有效報名', 1])
 })
 
 console.log(`\n綜合看板統計：${pass} 通過，${fail} 失敗`)

@@ -1,6 +1,6 @@
 // 職責：推動看板的共用內容（後台 mode='admin'、分享看板 mode='public' 共用）。
 // 統計一律呼叫 summarizeDashboard()（src/lib/dashboard/stats.js），這裡不另外算任何人數。
-// public 模式：跨班只顯示人數不顯示姓名（匯出、分享管理由頁面自己決定要不要放）。
+// public 模式：跨班只顯示人數不顯示姓名——就算資料裡意外帶了 cross_class 也先拿掉（匯出、分享管理由頁面自己決定要不要放）。
 import { useEffect, useMemo, useState } from 'react'
 import { summarizeDashboard } from '../../lib/dashboard/stats'
 import SessionSwitcher from './SessionSwitcher'
@@ -27,7 +27,8 @@ export default function DashboardView({ data, mode = 'admin' }) {
   // 換活動時回到「全部場次」
   useEffect(() => { setSessionId(null) }, [data?.event?.event_id])
 
-  const s = useMemo(() => (data ? summarizeDashboard(data, { sessionId }) : null), [data, sessionId])
+  const safeData = useMemo(() => (data && mode === 'public' ? { ...data, cross_class: null } : data), [data, mode])
+  const s = useMemo(() => (safeData ? summarizeDashboard(safeData, { sessionId }) : null), [safeData, sessionId])
   if (!s) return null
 
   const multi = !!data.event?.multi_session && (data.sessions || []).length > 0

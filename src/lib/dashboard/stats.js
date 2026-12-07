@@ -5,7 +5,7 @@
 // 輸入格式＝資料庫 dashboard_event_data() 回傳（見 sql/rpc_dashboard.sql）。
 import {
   filterBySession, wholeCancels, composition, volunteerStats, weeklyNew,
-  deadlineInfo, openStartDate, projection, cancelStats,
+  deadlineInfo, openStartDate, chartStartDate, chartEndDate, projection, cancelStats,
 } from './summary.js'
 import { buildTimeline, buildDailyNew, alignCompare } from './timeline.js'
 import { buildClassTable, crossClassCount } from './classTable.js'
@@ -14,7 +14,7 @@ import { toTaipeiDate } from './dates.js'
 
 export {
   filterBySession, wholeCancels, composition, volunteerStats, weeklyNew,
-  deadlineInfo, openStartDate, projection, cancelStats,
+  deadlineInfo, openStartDate, chartStartDate, chartEndDate, projection, cancelStats,
   buildTimeline, buildDailyNew, alignCompare,
   buildClassTable, crossClassCount,
   buildLeaderCard,
@@ -32,8 +32,10 @@ export function summarizeDashboard(data, { sessionId = null, today = new Date() 
   const rows = view.rows || []
   const netCancels = view.net_cancels || []
   const t = toTaipeiDate(today)
-  const start = openStartDate(rows, event)
-  const timeline = buildTimeline(rows, netCancels, start, t)
+  // 圖的範圍：最早紀錄前幾天 ～ 今天與活動結束日較早者（預估仍用 openStartDate，在 projection 內部）
+  const start = chartStartDate(rows, netCancels)
+  const end = chartEndDate(event, t, start)
+  const timeline = buildTimeline(rows, netCancels, start, end)
   const dates = timeline.points.map(p => p.date)
   return {
     total: rows.length,
@@ -46,11 +48,17 @@ export function summarizeDashboard(data, { sessionId = null, today = new Date() 
     cancels: cancelStats(netCancels, t),
     composition: composition(rows),
     timeline,
-    dailyNew: buildDailyNew(rows, start, t),
+    dailyNew: buildDailyNew(rows, start, end),
     compare: alignCompare(data?.compare, event.date_start, dates),
     classTable: buildClassTable(rows, netCancels, view.roster, data?.cross_class || null),
     cross: crossClassCount(rows),
   }
+}
+
+/** 'YYYY-MM-DD' → 民國 'YYY-MM-DD'（匯出工作表名稱用）；空值回空字串 */
+export function rocDash(dateStr) {
+  if (!dateStr) return ''
+  return `${Number(dateStr.slice(0, 4)) - 1911}-${dateStr.slice(5, 7)}-${dateStr.slice(8, 10)}`
 }
 
 /**
@@ -60,14 +68,17 @@ export function summarizeDashboard(data, { sessionId = null, today = new Date() 
  */
 export function buildExportRows(data, { today = new Date() } = {}) {
   const pct = r => (r === null || r === undefined ? '' : `${Math.round(r * 100)}%`)
+  // 活動沒有身分別欄位：義工相關一律填「—」，與畫面一致
+  const hasIdentity = !!data?.event?.has_identity_field
+  const vol = n => (hasIdentity ? n : '—')
   const one = sessionId => {
     const s = summarizeDashboard(data, { sessionId, today })
     const summary = [
       ['有效報名', s.total],
       ['目標人數', s.target ?? '未設定'],
       ['取消（未再報名）', s.cancels.total],
-      ['義工', s.volunteer.volunteers ?? ''],
-      ['應有義工', s.volunteer.required ?? ''],
+      ['義工', hasIdentity ? (s.volunteer.volunteers ?? '') : '—'],
+      ['應有義工', !hasIdentity ? '—' : (s.volunteer.required ?? '未設定配比')],
       ['在籍學員', s.composition.member],
       ['親友代報', s.composition.viaHost],
       ['非在籍學員', s.composition.nonMember],
@@ -75,12 +86,12 @@ export function buildExportRows(data, { today = new Date() } = {}) {
     ]
     const classRows = []
     for (const c of s.classTable.classes) {
-      classRows.push([c.className, '', c.roster, c.registered, pct(c.rate), c.cancels, c.volunteers])
+      classRows.push([c.className, '', c.roster, c.registered, pct(c.rate), c.cancels, vol(c.volunteers)])
       for (const g of c.groups) {
-        classRows.push([c.className, g.groupName, g.roster, g.registered, pct(g.rate), g.cancels, g.volunteers])
+        classRows.push([c.className, g.groupName, g.roster, g.registered, pct(g.rate), g.cancels, vol(g.volunteers)])
       }
     }
-    classRows.push(['非在籍／訪客', '', '', s.classTable.other.registered, '', s.classTable.other.cancels, s.classTable.other.volunteers])
+    classRows.push(['非在籍／訪客', '', '', s.classTable.other.registered, '', s.classTable.other.cancels, vol(s.classTable.other.volunteers)])
     if (s.classTable.unmatched.cancels) {
       classRows.push(['無法分班（早期紀錄）', '', '', '', '', s.classTable.unmatched.cancels, ''])
     }
@@ -88,7 +99,7 @@ export function buildExportRows(data, { today = new Date() } = {}) {
   }
   const all = one(null)
   const sessions = data?.event?.multi_session
-    ? (data.sessions || []).map(s => ({ label: `${s.date || ''} ${s.name || ''}`.trim(), ...one(s.session_id) }))
+    ? (data.sessions || []).map(s => ({ label: `${rocDash(s.date)} ${s.name || ''}`.trim(), ...one(s.session_id) }))
     : []
   return { ...all, sessions }
 }

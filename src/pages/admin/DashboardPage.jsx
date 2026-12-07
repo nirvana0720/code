@@ -14,15 +14,17 @@ const hhmm = d => new Intl.DateTimeFormat('zh-TW', {
   timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 }).format(d)
 
-// 只列一般活動（排除定期活動；canary 已由 getAllEvents 排除）；已封存的排最後並標「已封存」
+// 只列一般活動（排除定期活動；canary 已由 getAllEvents 排除）；
+// 順序：有日期的（依日期新到舊）→ 日期未定 → 已封存（封存的永遠在最後）
 function dashboardEvents(events) {
   const normal = (events || []).filter(e => !e.is_recurring)
-  return [...normal.filter(e => !e.archived_at), ...normal.filter(e => e.archived_at)]
+  const live = normal.filter(e => !e.archived_at)
+  return [...live.filter(e => e.date_start), ...live.filter(e => !e.date_start), ...normal.filter(e => e.archived_at)]
 }
 
 function eventLabel(e) {
   const date = e.date_start ? `${Number(e.date_start.slice(0, 4)) - 1911}/${e.date_start.slice(5, 7)}/${e.date_start.slice(8, 10)}` : ''
-  return `${e.name}${date ? `（${date}）` : ''}${e.archived_at ? '［已封存］' : ''}`
+  return `${e.name}（${date || '日期未定'}）${e.archived_at ? '［已封存］' : ''}`
 }
 
 function ErrorBox({ text, onRetry }) {

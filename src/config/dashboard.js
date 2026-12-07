@@ -10,10 +10,14 @@ export const GROUP_LAG_RATIO = 0.7
 // 「照目前速度預估」：開放報名滿幾天才顯示預估，同時也是計算平均的天數
 export const PROJECTION_MIN_DAYS = 7
 
+// 趨勢圖從最早一筆報名往前推幾天開始畫（讓第一筆報名前面留一小段空白，看得出起點）
+export const TIMELINE_LEAD_DAYS = 3
+
 export const DASHBOARD_CONFIG = {
   lowRateRatio: LOW_RATE_RATIO,
   groupLagRatio: GROUP_LAG_RATIO,
   projectionMinDays: PROJECTION_MIN_DAYS,
+  timelineLeadDays: TIMELINE_LEAD_DAYS,
 }
 
 // 看板圖表顏色（後台推動看板、分享看板共用；只有 src/components/dashboard/ 會用到）

@@ -222,6 +222,8 @@
 
 - **新增：上課紀錄匯入可勾「完整學期」清除舊班級**：「以上課紀錄匯入」視窗新增勾選「這次上傳的是本學期所有班級（完整學期）」，預設不勾（不勾時行為完全不變）。勾了之後按匯入前會先預覽「將保留的班級」與「將清除的班級」（清除的班比保留的多會出現紅字警告），要再勾「我確認以上班級要被清除」才能匯入；所有檔案都成功才清除沒上傳的舊班級（只刪班級資料，不刪學員、不動報名紀錄），任何一個檔案失敗就不清除。另可再勾「並將沒出現在任何檔案的學員標為未在籍」，資料保留、可隨時恢復。新增 `rosterCleanup.js`、`rosterCleanupLogic.js`、`RosterCleanupPanel.jsx`，修改 `StudentsPage.jsx`。無需資料庫異動。
 - **調整：匯入學員主檔視窗說明白話化**：「覆蓋／合併」改為說明實際效果；「這是完整在籍名單」勾選收進「進階」摺疊區（預設收起），並補充勾選後的影響。邏輯不變。已修正 `StudentsPage.jsx`。無需資料庫異動。
+- **調整：後台「代報名」與「補報到」搜尋可找到未在籍學員**：原本這兩處會把未在籍（`active=false`）的學員排除，師父得先去恢復在籍才找得到人。現在會列出並標示「未在籍」，不阻擋操作；現場報名機維持原行為（只顯示「目前非在籍」標籤）。修改 `StudentRegistrationModal.jsx`、`CheckinPage.jsx`，無資料庫異動。
+- **更新：Supabase 新式 API 金鑰（⚠️ 需另外處理，2027 年初前請完成）**：Supabase 將於 2027 年初淘汰舊式 `anon`／`service_role` 金鑰，改用 publishable（`sb_publishable_` 開頭，取代 anon）與 secret（`sb_secret_` 開頭，取代 service_role）。網頁前台程式不用改，只要到 Vercel 把環境變數 `VITE_SUPABASE_ANON_KEY` 的內容換成 publishable 金鑰（變數名稱不變）並重新部署。三支 Edge Function（`line-webhook`、`send-car-notification`、`send-donor-notification`）已改成優先讀取新的 Secrets `EDGE_SECRET_KEY`、`EDGE_PUBLISHABLE_KEY`，沒設定時退回舊金鑰，所以先同步程式不會壞。**已 Sync fork 的分院請依序**：(1) Supabase 後台 Project Settings → API Keys 建一把 secret 金鑰（建議命名 `edge_functions`）；(2) Edge Functions → Secrets 新增 `EDGE_SECRET_KEY`（貼 secret）與 `EDGE_PUBLISHABLE_KEY`（貼 publishable）；(3) 重新部署三支函式：`npx supabase functions deploy line-webhook --project-ref <您的專案代號> --no-verify-jwt`，另外兩支同樣指令但不加 `--no-verify-jwt`；(4) 測試 LINE 綁定與乘車通知；(5) 觀察一至兩週，確認沒有地方還在用舊金鑰，再到後台停用舊金鑰（可隨時重新啟用）。⚠️ secret 金鑰只能放伺服器端（Edge Function Secrets），絕不能放進網頁前台或 Vercel 的 `VITE_` 變數；自己寫的備份腳本若用 secret，要放 `apikey` 標頭，不能再當 `Authorization: Bearer` 送。無資料庫異動。
 
 ---
 

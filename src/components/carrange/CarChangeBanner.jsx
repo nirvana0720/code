@@ -26,7 +26,7 @@ export default function CarChangeBanner({ alerts, onAck }) {
           {modified.length > 0 && `有 ${modified.length} 人報名內容改了`}
           {modified.length > 0 && cancelled.length > 0 && '、'}
           {cancelled.length > 0 && `${cancelled.length} 人取消`}
-          <span className="font-normal text-yellow-700">（名字旁有黃色標籤；請確認後手動調整，系統不會自動移車）</span>
+          <span className="font-normal text-yellow-700">{modified.length > 0 ? '（名字旁有黃色標籤；請確認後手動調整，系統不會自動移車）' : '（取消者已自動從車上移出，請確認車上人數）'}</span>
         </p>
         <button
           type="button"

@@ -81,6 +81,7 @@ export {
   kioskCancelRegistration,
   logRegistrationChange,
   getEventChanges,
+  ackCarChanges,
   recordExportTime,
 } from './api/registrations'
 

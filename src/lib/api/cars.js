@@ -44,7 +44,7 @@ export async function getCarArrangement(eventId, direction = null, serviceDate =
   let query = supabase
     .from('car_assignments')
     .select(`
-      car_id, car_name, seats, car_type, note, access_token, sort_order, direction, service_date, time_slot, pre_depart, late_return, notice_text,
+      car_id, car_name, seats, car_type, note, access_token, sort_order, direction, service_date, time_slot, pre_depart, late_return, notice_text, created_at,
       car_members ( registration_id ),
       car_leaders ( registration_id ),
       car_monks ( id, monk_id, checked_in_at )
@@ -212,7 +212,7 @@ export async function saveCarArrangement(eventId, largeCars, smallGroups = [], d
 export async function getOtherDateCars(eventId) {
   const { data, error } = await supabase
     .from('car_assignments')
-    .select('car_id, car_name, note, direction, sort_order, car_type, car_members ( registration_id )')
+    .select('car_id, car_name, note, direction, sort_order, car_type, created_at, car_members ( registration_id )')
     .eq('event_id', eventId)
     .eq('is_other_date', true)
     .order('sort_order', { ascending: true })

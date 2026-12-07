@@ -92,6 +92,22 @@ export async function getEventChanges(eventId) {
 }
 
 /**
+ * 排車頁「排車後異動提醒」按「已確認」：把指定的異動紀錄標記 car_acked_at = now()
+ * 只寫 registration_changes，不動任何車輛資料
+ * @param {string[]} changeIds registration_changes.id
+ */
+export async function ackCarChanges(changeIds) {
+  const ids = [...new Set((changeIds ?? []).filter(Boolean))]
+  if (ids.length === 0) return { success: true, error: null }
+  const { error } = await supabase
+    .from('registration_changes')
+    .update({ car_acked_at: new Date().toISOString() })
+    .in('id', ids)
+  if (error) return { success: false, error: error.message }
+  return { success: true, error: null }
+}
+
+/**
  * 記錄匯出時間點
  */
 export async function recordExportTime(eventId) {

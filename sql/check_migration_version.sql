@@ -187,7 +187,11 @@ WITH checks(seq, migration_file, note, ok) AS (
    'events.auto_lock_at 欄位存在、函式 auto_lock_events 存在、pg_cron 有 auto_lock_events 工作（自動停止異動，2026-11-15；❌ 時先跑 rpc_events.sql 再跑 add_event_auto_lock.sql）',
    EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='events' AND column_name='auto_lock_at')
    AND to_regproc('auto_lock_events') IS NOT NULL
-   AND EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'auto_lock_events'))
+   AND EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'auto_lock_events')),
+
+  (94, 'add_car_change_ack.sql',
+   'registration_changes.car_acked_at 欄位存在（排車後報名異動提醒，2026-12-07）',
+   EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='registration_changes' AND column_name='car_acked_at'))
 )
 SELECT
   seq AS "順序",

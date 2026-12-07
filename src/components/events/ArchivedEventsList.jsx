@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { unarchiveEvent } from '../../lib/supabase'
+import CopyEventModal from './CopyEventModal'
 import { formatTaipeiDate, retentionExpiryDate, retentionDescription } from '../../lib/eventRetention'
 
 function dateRange(ev) {
@@ -14,6 +15,7 @@ function dateRange(ev) {
 export default function ArchivedEventsList({ events, onChanged }) {
   const [busyId, setBusyId] = useState(null)
   const [error, setError] = useState('')
+  const [copySource, setCopySource] = useState(null)
 
   const sorted = events
     .slice()
@@ -30,6 +32,9 @@ export default function ArchivedEventsList({ events, onChanged }) {
 
   return (
     <div className="space-y-3 mt-4">
+      {copySource && (
+        <CopyEventModal sourceEvent={copySource} showArchiveOption={false} onClose={() => setCopySource(null)} />
+      )}
       <p className="text-xs text-gray-500">
         封存的活動不會出現在其他分頁與報名頁，資料都保留。報名個資依保存期限（{retentionDescription()}）自動清除，只保留統計。
       </p>
@@ -52,6 +57,14 @@ export default function ArchivedEventsList({ events, onChanged }) {
                   : expiry && <span className="ml-2">・預計 {expiry.replace(/-/g, '/')} 清除報名資料</span>}
               </p>
             </div>
+            {!ev.is_recurring && (
+              <button
+                onClick={() => setCopySource(ev)}
+                className="shrink-0 text-xs font-medium px-3 py-1.5 rounded-lg border border-gray-300 text-gray-600 bg-white hover:bg-gray-100 transition-colors"
+              >
+                📋 複製成新活動
+              </button>
+            )}
             <button
               disabled={busyId === ev.event_id}
               onClick={() => handleUnarchive(ev)}

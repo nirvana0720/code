@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { toggleEventLock, uploadEventCoverImage } from '../lib/supabase'
+import { useAuth } from '../lib/auth'
 import { slotsForDirection } from '../lib/carSlotHelpers'
 import ImagePositionEditor from './ImagePositionEditor'
 import EventSessionFieldsPanel from './EventSessionFieldsPanel'
@@ -6,6 +8,7 @@ import EventSessionsPanel from './EventSessionsPanel'
 import ApprovalSettings from './approval/ApprovalSettings'
 import AutoLockSetting from './AutoLockSetting'
 import EventArchiveSection from './events/EventArchiveSection'
+import CopyEventModal from './events/CopyEventModal'
 
 const UP_SLOT_CHOICES = ['上午', '中午', '下午']
 const DOWN_SLOT_CHOICES = ['上午', '中午', '下午', '晚上']
@@ -37,14 +40,28 @@ function SlotOptionsCheckboxes({ label, direction, form, setForm }) {
 }
 
 export default function EventInfoTab({ saving, handleSaveInfo, form, setForm, event, setEvent, id, locking, setLocking, setSaveMsg, deleting, handleDeleteEvent, registrations, volunteers, eventVolunteerIds, setEventVolunteerIds, sessions, setSessions, setSessionTab }) {
+  const { isAdmin } = useAuth()
+  const [copyOpen, setCopyOpen] = useState(false)
   return (
 <>
+    {copyOpen && <CopyEventModal sourceEvent={event} onClose={() => setCopyOpen(false)} />}
     {/* 頂部儲存列（藍色主按鈕，提升優先級） */}
     <div className="sticky top-0 z-10 bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 mb-4 flex items-center justify-between gap-3 shadow-sm">
       <div className="text-sm text-blue-800 min-w-0">
         <p className="font-semibold">活動設定</p>
         <p className="text-xs text-blue-600/80 truncate">修改任一欄位後請按右側按鈕儲存</p>
       </div>
+      <div className="flex items-center gap-2 shrink-0">
+      {/* 複製成新年度活動（定期活動有自己的定期範本，不顯示） */}
+      {isAdmin && !event?.is_recurring && (
+        <button
+          type="button"
+          onClick={() => setCopyOpen(true)}
+          className="shrink-0 bg-white border border-blue-300 text-blue-700 hover:bg-blue-100 text-sm font-medium px-3 py-2.5 rounded-lg transition-colors"
+        >
+          📋 複製成新年度活動
+        </button>
+      )}
       <button
         type="submit"
         form="event-info-form"
@@ -53,6 +70,7 @@ export default function EventInfoTab({ saving, handleSaveInfo, form, setForm, ev
       >
         {saving ? '儲存中…' : '💾 儲存設定'}
       </button>
+      </div>
     </div>
 
     <form id="event-info-form" onSubmit={handleSaveInfo} className="bg-white rounded-xl border border-gray-200 p-6 space-y-4">

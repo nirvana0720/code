@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
-import { useParams, useNavigate, Link } from 'react-router-dom'
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import AdminLayout from '../../components/AdminLayout'
 import FieldRow from '../../components/FieldRow'
 import { useAuth } from '../../lib/auth'
@@ -67,6 +67,8 @@ export default function EventDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { isAdmin } = useAuth()
+  const location = useLocation()
+  const copyInfo = location.state?.copiedFrom ? location.state : null // 剛從「複製成新年度活動」建立
 
   const [event, setEvent] = useState(null)
   const [fields, setFields] = useState([])
@@ -682,6 +684,22 @@ export default function EventDetailPage() {
         <span>/</span>
         <span className="text-gray-800 font-medium">{event.name}</span>
       </div>
+
+      {/* 剛從其他活動複製建立 */}
+      {copyInfo && (
+        <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800 space-y-1">
+          <p>已從「{copyInfo.copiedFrom}」複製建立，請檢查設定後改為進行中</p>
+          {copyInfo.droppedRefs?.length > 0 && (
+            <p className="text-xs text-amber-700">
+              ⚠️ 有 {copyInfo.droppedRefs.length} 個場次子欄位的「限定場次」設定對不到新場次，已移除：
+              {[...new Set(copyInfo.droppedRefs.map(r => r.field_key))].join('、')}
+            </p>
+          )}
+          {copyInfo.archiveError && (
+            <p className="text-xs text-red-600">❌ 舊活動封存失敗：{copyInfo.archiveError}（可到舊活動手動封存）</p>
+          )}
+        </div>
+      )}
 
       {/* 已依保存期限清除報名資料 */}
       {event.purged_at && (

@@ -40,6 +40,8 @@ export {
   cleanupOppositeMultiDayFields,
 } from './api/events'
 
+export { copyEventAsNew } from './api/eventCopy'
+
 export {
   getTemplates,
   createTemplate,

@@ -240,6 +240,7 @@
   - ⚠️ 分院需在 Supabase SQL Editor **依序**執行：先重跑 `sql/rpc_events.sql`，再跑 `sql/add_event_archive_and_retention.sql`，然後跑 `sql/check_migration_version.sql` 確認第 95 項 ✅。**先跑 SQL 再同步程式碼**。
   - ⚠️ 排程第一次執行（當晚 03:17）前，請先跑 `sql/preview_event_purge.sql`（只預覽、不刪除）看會清掉哪些活動；定期活動結束滿 3 個月就會清，上線第一晚可能就會清到舊的定期活動。不同意就先執行 `SELECT cron.unschedule('purge_expired_event_data');` 暫停。
   - 保存期限可在 `sql/rpc_events.sql` 的 `purge_expired_event_data()` 開頭常數修改；畫面上的說明文字在 `src/config/eventRetention.js`，請一起改。
+- **新增：複製成新年度活動**：活動設定頁上方多了「📋 複製成新年度活動」（定期活動不顯示），活動清單「已封存」分頁每列也有「複製成新活動」。會複製活動設定、介紹與封面、動態欄位、場次（日期跟著平移）、功德主欄位、義工存取設定；不會複製報名名單、排車、坡務、功德主名單。名稱裡的年份（西元或民國）與日期會自動加 1 年，新活動預設為草稿，可勾選複製後把舊活動封存。**建議做法：每年用「複製成新年度活動」建立新的一場，舊活動封存保留**（不要沿用舊活動只改日期，否則去年名單會被清掉、保存期限也會算錯）。無資料庫異動，分院同步程式碼即可（需已套用上一條的封存 SQL）。
 
 ---
 

@@ -22,3 +22,5 @@ await import('./unit_student_delete.mjs')
 
 console.log('')
 await import('./unit_event_retention.mjs')
+console.log('')
+await import('./unit_event_copy.mjs')

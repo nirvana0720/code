@@ -2,12 +2,14 @@ import { useEffect, useState, useCallback, useRef, useMemo } from 'react'
 import * as XLSX from '@e965/xlsx'
 import { QRCodeSVG } from 'qrcode.react'
 import AdminLayout from '../../components/AdminLayout'
-import { getAllStudents, importStudents, setStudentActive, refreshClassRoster, deactivateStudentsByIds } from '../../lib/supabase'
+import { getAllStudents, importStudents, setStudentActive, refreshClassRoster, deactivateStudentsByIds, getClassLeaders } from '../../lib/supabase'
 import { getBindingUrl } from '../../lib/lineBinding'
 import { getStaleClassSummary, removeStaleClasses, getMissingActiveStudents, deactivateStudents } from '../../lib/rosterCleanup'
 import RosterCleanupPanel from '../../components/RosterCleanupPanel'
 import AddStudentModal from '../../components/students/AddStudentModal'
 import EditStudentModal from '../../components/students/EditStudentModal'
+import ClassLeadersModal from '../../components/students/ClassLeadersModal'
+import { leaderBadgesByStudent } from '../../lib/classLeaders'
 
 // ── 下載模板 ─────────────────────────────────────────────────
 function downloadTemplate() {
@@ -177,6 +179,13 @@ export default function StudentsPage() {
   const [editStudent, setEditStudent] = useState(null)
   // 刪除學員成功後，清單上方的提示
   const [deletedMsg, setDeletedMsg] = useState('')
+
+  // 班級幹部（視窗見 components/students/ClassLeadersModal.jsx；姓名旁「班長／學長」標籤）
+  const [leadersModal, setLeadersModal] = useState(false)
+  const [classLeaders, setClassLeaders] = useState([])
+  const loadLeaders = useCallback(async () => { const { leaders } = await getClassLeaders(); setClassLeaders(leaders) }, [])
+  useEffect(() => { loadLeaders() }, [loadLeaders])
+  const leaderBadges = useMemo(() => leaderBadgesByStudent(classLeaders, students), [classLeaders, students])
 
   const load = useCallback(async (q = '') => {
     setLoading(true)
@@ -480,6 +489,7 @@ export default function StudentsPage() {
   return (
     <AdminLayout>
       {/* ── 單筆新增 Modal ── */}
+      {leadersModal && <ClassLeadersModal onClose={() => setLeadersModal(false)} onSaved={loadLeaders} />}
       {addModal && <AddStudentModal onClose={() => setAddModal(false)} onSaved={() => load()} />}
 
       {/* ── 編輯學員 Modal ── */}
@@ -925,7 +935,10 @@ export default function StudentsPage() {
       {/* ── 頁首 ── */}
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-xl font-bold text-gray-800">學員管理</h2>
-        <span className="text-sm text-gray-400">{visibleStudents.length} 位</span>
+        <div className="flex items-center gap-3">
+          <button type="button" onClick={() => setLeadersModal(true)} className="border border-indigo-300 text-indigo-700 hover:bg-indigo-50 text-sm font-medium px-3 py-1.5 rounded-lg">👥 班級幹部</button>
+          <span className="text-sm text-gray-400">{visibleStudents.length} 位</span>
+        </div>
       </div>
       <div className="flex flex-wrap items-start gap-3 mb-6">
         <input
@@ -1073,6 +1086,9 @@ export default function StudentsPage() {
                         title="點一下編輯這位學員"
                       >
                         {s.name}
+                        {(leaderBadges[s.student_id] || []).map(b => (
+                          <span key={b} className="text-xs bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-full px-1.5 shrink-0">{b}</span>
+                        ))}
                         <span className="text-gray-300 text-xs">✏️</span>
                         {s.line_user_id ? (
                           <span className="text-xs bg-green-100 text-green-700 border border-green-200 rounded-full px-1.5 shrink-0">LINE 已綁定 ✅</span>

@@ -1,0 +1,136 @@
+// 職責：後台「推動看板」頁（/admin/dashboard?event=<id>，只有管理員）。
+// 選活動 → admin_get_dashboard → DashboardView（mode='admin'）；上方分享網址管理、重新整理、匯出統計。
+// 統計怎麼算在 src/lib/dashboard/stats.js；這頁只負責選活動、讀資料、讀取中／錯誤狀態。
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import AdminLayout from '../../components/AdminLayout'
+import DashboardView from '../../components/dashboard/DashboardView'
+import ShareLinkPanel from '../../components/dashboard/ShareLinkPanel'
+import { getAllEvents, getAdminDashboard } from '../../lib/supabase'
+import { exportDashboardStats } from '../../lib/dashboard/exportStats'
+
+// 台北時間 HH:mm
+const hhmm = d => new Intl.DateTimeFormat('zh-TW', {
+  timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+}).format(d)
+
+// 只列一般活動（排除定期活動；canary 已由 getAllEvents 排除）；已封存的排最後並標「已封存」
+function dashboardEvents(events) {
+  const normal = (events || []).filter(e => !e.is_recurring)
+  return [...normal.filter(e => !e.archived_at), ...normal.filter(e => e.archived_at)]
+}
+
+function eventLabel(e) {
+  const date = e.date_start ? `${Number(e.date_start.slice(0, 4)) - 1911}/${e.date_start.slice(5, 7)}/${e.date_start.slice(8, 10)}` : ''
+  return `${e.name}${date ? `（${date}）` : ''}${e.archived_at ? '［已封存］' : ''}`
+}
+
+function ErrorBox({ text, onRetry }) {
+  return (
+    <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-4 text-red-700">
+      <p>{text}</p>
+      <button type="button" onClick={onRetry} className="mt-2 bg-white border border-red-300 hover:bg-red-100 text-sm font-medium px-4 py-1.5 rounded-lg">
+        再試一次
+      </button>
+    </div>
+  )
+}
+
+export default function DashboardPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const eventId = searchParams.get('event') || ''
+
+  const [events, setEvents] = useState([])
+  const [eventsLoading, setEventsLoading] = useState(true)
+  const [eventsError, setEventsError] = useState(false)
+
+  const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(false)
+  const [fetchedAt, setFetchedAt] = useState(null)
+  const reqId = useRef(0)
+
+  const loadEvents = useCallback(async () => {
+    setEventsLoading(true)
+    setEventsError(false)
+    const { events: list, error: err } = await getAllEvents({ excludeCanary: true })
+    setEventsLoading(false)
+    if (err) { setEventsError(true); return }
+    setEvents(dashboardEvents(list))
+  }, [])
+
+  useEffect(() => { loadEvents() }, [loadEvents])
+
+  // 網址沒帶活動：預設選第一個「進行中」的活動（沒有就選清單第一個）
+  useEffect(() => {
+    if (eventId || !events.length) return
+    const first = events.find(e => e.status === 'active' && !e.archived_at) || events[0]
+    setSearchParams({ event: first.event_id }, { replace: true })
+  }, [eventId, events, setSearchParams])
+
+  const loadData = useCallback(async () => {
+    if (!eventId) return
+    const my = ++reqId.current
+    setLoading(true)
+    setError(false)
+    const { data: d, error: err } = await getAdminDashboard(eventId)
+    if (my !== reqId.current) return
+    setLoading(false)
+    if (err || !d) { setError(true); return }
+    setData(d)
+    setFetchedAt(new Date())
+  }, [eventId])
+
+  useEffect(() => { setData(null); loadData() }, [loadData])
+
+  const selected = useMemo(() => events.find(e => e.event_id === eventId) || null, [events, eventId])
+
+  function handleExport() {
+    try {
+      exportDashboardStats(data)
+    } catch {
+      window.alert('匯出失敗，請再試一次。')
+    }
+  }
+
+  return (
+    <AdminLayout>
+      <div className="space-y-4">
+        <h2 className="text-xl font-bold text-gray-800">推動看板</h2>
+
+        <ShareLinkPanel />
+
+        {eventsError ? (
+          <ErrorBox text="活動清單讀取失敗，請確認網路後再試一次。" onRetry={loadEvents} />
+        ) : (
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={eventId}
+              disabled={eventsLoading}
+              onChange={e => setSearchParams({ event: e.target.value }, { replace: true })}
+              className="flex-1 min-w-[16rem] max-w-xl border border-gray-300 rounded-lg px-3 py-2 text-base bg-white focus:outline-none focus:ring-2 focus:ring-amber-400"
+            >
+              {eventsLoading && <option value="">讀取活動中…</option>}
+              {!eventsLoading && !events.length && <option value="">沒有可看的活動</option>}
+              {eventId && !selected && !eventsLoading && <option value={eventId}>（此活動不在清單中）</option>}
+              {events.map(e => <option key={e.event_id} value={e.event_id}>{eventLabel(e)}</option>)}
+            </select>
+            <button type="button" onClick={loadData} disabled={!eventId || loading}
+              className="border border-gray-300 bg-white hover:bg-gray-50 text-sm font-medium px-4 py-2 rounded-lg disabled:opacity-50">
+              {loading ? '讀取中…' : '🔄 重新整理'}
+            </button>
+            {fetchedAt && <span className="text-sm text-gray-500">資料時間 {hhmm(fetchedAt)}</span>}
+            <button type="button" onClick={handleExport} disabled={!data || loading}
+              className="ml-auto bg-green-600 hover:bg-green-700 text-white text-sm font-medium px-4 py-2 rounded-lg disabled:opacity-50">
+              📊 匯出統計
+            </button>
+          </div>
+        )}
+
+        {error && <ErrorBox text="看板資料讀取失敗，請確認網路後再試一次。" onRetry={loadData} />}
+        {!error && loading && !data && <p className="text-gray-500 py-10 text-center">讀取中…</p>}
+        {!error && data && <DashboardView data={data} mode="admin" />}
+      </div>
+    </AdminLayout>
+  )
+}

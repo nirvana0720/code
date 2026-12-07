@@ -30,6 +30,8 @@ export function buildCopiedEventRow(source, overrides = {}) {
     name: overrides.name,
     date_start: overrides.date_start || null,
     date_end: overrides.date_end || null,
+    // 綜合看板：新活動的「去年對照活動」預設為來源活動（可再改）
+    compare_event_id: source?.event_id || null,
   }
 }
 

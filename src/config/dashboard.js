@@ -15,3 +15,19 @@ export const DASHBOARD_CONFIG = {
   groupLagRatio: GROUP_LAG_RATIO,
   projectionMinDays: PROJECTION_MIN_DAYS,
 }
+
+// 看板圖表顏色（後台推動看板、分享看板共用；只有 src/components/dashboard/ 會用到）
+export const DASHBOARD_COLORS = {
+  thisYear: '#2563eb',          // 今年累計線（藍）
+  thisYearFill: 'rgba(37, 99, 235, 0.12)',
+  target: '#dc2626',            // 目標線（紅虛線）
+  compare: '#9ca3af',           // 去年同期（灰虛線）
+  dailyBar: '#60a5fa',          // 每日新增柱
+  rateBar: '#3b82f6',           // 各班參與率（正常）
+  low: '#dc2626',               // 偏低（紅）
+  volunteerShort: '#eab308',    // 義工不足（黃）
+  volunteerOk: '#16a34a',       // 義工足夠（綠）
+  ringTrack: '#e5e7eb',         // 圓環／進度條底色
+  // 報名者組成四色：在籍學員、親友代報、非在籍學員、訪客
+  composition: ['#2563eb', '#f59e0b', '#10b981', '#a855f7'],
+}

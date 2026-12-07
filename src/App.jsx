@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider } from './lib/auth'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -22,6 +23,10 @@ import ChoreCheckinPage from './pages/ChoreCheckinPage'
 import LeaderScanPage from './pages/LeaderScanPage'
 import ActivitiesPage from './pages/ActivitiesPage'
 import ActivityDetailPage from './pages/ActivityDetailPage'
+
+// 推動看板含圖表工具包（chart.js），動態載入：報名頁、刷卡頁不會下載
+const DashboardPage = lazy(() => import('./pages/admin/DashboardPage'))
+const Loading = <div className="p-8 text-center text-gray-500">讀取中…</div>
 
 export default function App() {
   return (
@@ -50,6 +55,9 @@ export default function App() {
           } />
           <Route path="/admin/events/:id/donor-dayof" element={
             <ProtectedRoute adminOnly><DonorDayOfPage /></ProtectedRoute>
+          } />
+          <Route path="/admin/dashboard" element={
+            <ProtectedRoute adminOnly><Suspense fallback={Loading}><DashboardPage /></Suspense></ProtectedRoute>
           } />
           <Route path="/admin/students" element={
             <ProtectedRoute adminOnly><StudentsPage /></ProtectedRoute>

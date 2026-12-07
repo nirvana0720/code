@@ -58,6 +58,7 @@ import {
 } from '../../lib/eventDetailHelpers'
 import ImagePositionEditor from '../../components/ImagePositionEditor'
 import EventInfoTab from '../../components/EventInfoTab'
+import { targetFieldsToForm, parseTargetFields } from '../../lib/eventTargetFields'
 import { isoToTaipeiInput, taipeiInputToIso, isTaipeiInputPast } from '../../lib/autoLockTime'
 import EventRegistrationsTab from '../../components/EventRegistrationsTab'
 import MountainDataTab from '../../components/MountainDataTab'
@@ -282,6 +283,7 @@ export default function EventDetailPage() {
       description: ev.description ?? '',
       volunteer_open: !!ev.volunteer_open,
       related_links: ev.related_links ?? [],
+      ...targetFieldsToForm(ev), // 推動看板：目標人數、義工配比、去年對照活動
     })
     setFields(f)
     // 多場次：把 session_checkins 用 reg_id 分組掛到每筆 registration
@@ -414,6 +416,8 @@ export default function EventDetailPage() {
       window.alert('「自動停止異動時間」已經過了，請改成之後的時間或按「清除」後再儲存。\n（若活動剛被自動鎖定，請重新整理頁面）')
       return
     }
+    const targetFields = parseTargetFields(form)
+    if (targetFields.error) { window.alert(targetFields.error); return }
     setSaving(true)
     const [infoRes, volunteerRes] = await Promise.all([
       updateEvent(id, {
@@ -453,6 +457,7 @@ export default function EventDetailPage() {
         description: form.description || null,
         volunteer_open: form.volunteer_open,
         related_links: (form.related_links || []).filter(l => l.title && l.url),
+        ...targetFields.values,
       }),
       setEventVolunteers(id, [...eventVolunteerIds]),
     ])
@@ -728,6 +733,14 @@ export default function EventDetailPage() {
               className="bg-orange-600 hover:bg-orange-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
             >
               📅 當天資訊管理
+            </Link>
+          )}
+          {isAdmin && !event?.is_recurring && (
+            <Link
+              to={`/admin/dashboard?event=${id}`}
+              className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
+            >
+              📈 看推動狀況
             </Link>
           )}
           {event?.event_type === 'temple' && (

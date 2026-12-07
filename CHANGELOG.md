@@ -248,6 +248,12 @@
   - 新表「班級幹部」（`class_leaders`）、「分享看板網址」（`dashboard_share_links`）。
   - 新函式主檔 `sql/rpc_dashboard.sql`（看板資料、淨取消、分享看板、刷卡頁幹部區，姓名遮字在資料庫完成）；統計計算 `src/lib/dashboard/`，門檻設定 `src/config/dashboard.js`。
   - ⚠️ 分院需在 Supabase SQL Editor **依序**執行：`sql/add_dashboard_and_class_leaders.sql` → `sql/rpc_dashboard.sql`，然後跑 `sql/check_migration_version.sql` 確認第 96 項 ✅。**先跑 SQL 再同步程式碼**（沒跑 SQL 就同步，報名異動紀錄會寫入失敗）。
+- **新增：綜合看板 第 2 批（後台推動看板、活動目標設定、班級幹部）**：無資料庫異動，但**需已跑過第 1 批的兩支 SQL（MIGRATION_ORDER 第 96 項：`sql/add_dashboard_and_class_leaders.sql` → `sql/rpc_dashboard.sql`）**，沒跑過看板會讀取失敗。
+  - 後台選單新增「推動看板」（只有管理員）：選活動看數字卡（報名／目標、本週新增、義工／應有、照目前速度預估）、累計報名趨勢（含目標線與去年同期）、每日新增、報名者組成、各班參與率與各班參與表；多場次可切換場次；「匯出統計」下載 Excel。活動詳細頁上方多一顆「看推動狀況」。
+  - 看板上方「分享看板網址」管理（產生、複製、作廢並重新產生）；分享頁本身在下一版開放。
+  - 活動設定「報名方式」下方新增「目標人數」「義工配比」「去年對照活動」（皆選填）；「複製成新年度活動」會自動把原活動帶入「去年對照活動」。
+  - 學員管理新增「班級幹部」視窗（設定各班班長、各組學長），學員清單姓名旁顯示「班長」「學長」標籤；重新匯入名單不會洗掉職務。
+  - 新增套件 `chart.js`、`react-chartjs-2`（只在看板頁載入，報名頁、刷卡頁不受影響）；分院同步程式碼後 Vercel 會自動安裝。
 ---
 
 ## 使用說明

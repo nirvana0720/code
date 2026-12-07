@@ -9,6 +9,7 @@ import ApprovalSettings from './approval/ApprovalSettings'
 import AutoLockSetting from './AutoLockSetting'
 import EventArchiveSection from './events/EventArchiveSection'
 import CopyEventModal from './events/CopyEventModal'
+import EventTargetSetting from './EventTargetSetting'
 
 const UP_SLOT_CHOICES = ['上午', '中午', '下午']
 const DOWN_SLOT_CHOICES = ['上午', '中午', '下午', '晚上']
@@ -428,6 +429,9 @@ export default function EventInfoTab({ saving, handleSaveInfo, form, setForm, ev
             )
           })()}
         </div>
+
+        {/* ── 推動看板：目標人數／義工配比／去年對照活動（定期活動不顯示）── */}
+        {!event?.is_recurring && <EventTargetSetting form={form} setForm={setForm} eventId={id} />}
 
         {/* ── 山上審核（禪七／護七）─────────────────────── */}
         <ApprovalSettings form={form} setForm={setForm} />

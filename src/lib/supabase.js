@@ -190,3 +190,6 @@ export {
   getPublicActivity,
   uploadEventCoverImage,
 } from './api/activities'
+
+// 綜合看板（推動看板、分享看板、班級幹部）
+export * from './api/dashboard'

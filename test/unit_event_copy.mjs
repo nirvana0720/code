@@ -26,7 +26,7 @@ const source = {
   auto_lock_at: '2026-02-28T00:00:00Z', archived_at: '2026-04-01T00:00:00Z', archived_prev_status: 'active',
   purged_at: '2029-03-02T19:17:00Z', last_exported_at: '2026-02-20T00:00:00Z',
   location: '中台禪寺', is_dharma: true, description: '介紹', cover_image_url: 'https://x/cover.jpg',
-  target_count: 120, // 模擬以後新增的欄位
+  target_count: 120, volunteer_ratio: 6, compare_event_id: 'older-id',
 }
 
 test('buildCopiedEventRow：拿掉 event_id／created_at，名稱日期用新值', () => {
@@ -117,6 +117,12 @@ test('remapSessionRefs：option_meta 等 JSON 裡的場次 id（值與 key）也
   assert.deepEqual(field.show_if_period, ['morning'])
   assert.deepEqual(field.options, ['是', '否'])
   assert.deepEqual(field.option_meta, { 'new-s1': { note: 'new-s2' }, 是: { count: 1 } })
+})
+test('buildCopiedEventRow：去年對照活動＝來源活動，目標人數與義工配比沿用', () => {
+  const row = buildCopiedEventRow(source, { name: '2027 祖忌法會' })
+  assert.equal(row.compare_event_id, 'old-id')
+  assert.equal(row.target_count, 120)
+  assert.equal(row.volunteer_ratio, 6)
 })
 
 console.log(`\n複製成新年度活動：${pass} 通過，${fail} 失敗`)

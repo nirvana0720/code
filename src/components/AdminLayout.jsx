@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth'
 
 const ALL_NAV_ITEMS = [
   { to: '/admin/events',        label: '活動管理', adminOnly: false },
+  { to: '/admin/dashboard',     label: '推動看板', adminOnly: true  },
   { to: '/admin/students',      label: '學員管理', adminOnly: true  },
   { to: '/admin/templates',     label: '模板管理', adminOnly: true  },
   { to: '/admin/carrangement',  label: '排車系統', adminOnly: true  },

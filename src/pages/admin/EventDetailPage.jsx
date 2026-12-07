@@ -547,6 +547,8 @@ export default function EventDetailPage() {
       eventId: id,
       eventName: event.name,
       studentName,
+      studentId: reg?.student_id ?? null,
+      hostStudentId: reg?.host_student_id ?? null,
       changeType: 'cancelled',
       oldAnswers: reg?.answers ?? null,
       newAnswers: null,

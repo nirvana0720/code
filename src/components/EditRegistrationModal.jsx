@@ -76,6 +76,8 @@ export default function EditRegistrationModal({
       eventId,
       eventName: event?.name,
       studentName: getDisplayName(registration),
+      studentId: registration.student_id ?? null,
+      hostStudentId: registration.host_student_id ?? null,
       changeType: 'modified',
       oldAnswers,
       newAnswers,

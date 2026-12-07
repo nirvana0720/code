@@ -59,10 +59,13 @@ export async function kioskCancelRegistration(registrationId) {
 
 /**
  * 記錄報名異動（不阻斷主流程，失敗只 console.warn）
+ * studentId：被異動者的學員編號（訪客傳 null）；hostStudentId：親友代報者的學員編號。
+ * 這兩欄讓綜合看板判斷「取消後有沒有再報名回來」（需先跑 sql/add_dashboard_and_class_leaders.sql）。
  */
 export async function logRegistrationChange({
   registrationId, eventId, eventName, studentName,
   changeType, oldAnswers, newAnswers,
+  studentId, hostStudentId,
 }) {
   const { error } = await supabase
     .from('registration_changes')
@@ -74,6 +77,8 @@ export async function logRegistrationChange({
       change_type: changeType,
       old_answers: oldAnswers ?? null,
       new_answers: newAnswers ?? null,
+      student_id: studentId ?? null,
+      host_student_id: hostStudentId ?? null,
     })
   if (error) console.warn('[logRegistrationChange]', error.message)
 }

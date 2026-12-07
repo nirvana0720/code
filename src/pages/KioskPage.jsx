@@ -639,6 +639,7 @@ export default function KioskPage() {
           registrationId: currentReg.registration_id,
           eventId: event.event_id, eventName: event.name,
           studentName: student.name,
+          studentId: student.student_id, hostStudentId: null,
           changeType: 'modified', oldAnswers, newAnswers: sessionsAnswer,
         })
       }
@@ -649,6 +650,7 @@ export default function KioskPage() {
           registrationId: newRegId,
           eventId: event.event_id, eventName: event.name,
           studentName: student.name,
+          studentId: student.student_id, hostStudentId: null,
           changeType: 'created', oldAnswers: null, newAnswers: sessionsAnswer,
         })
       }
@@ -691,6 +693,8 @@ export default function KioskPage() {
       eventId: fr.event_id,
       eventName: eventItem?.event.name ?? '',
       studentName: `${fr.answers?.guest_name || '訪客'}（${student?.name ?? ''} 親友）`,
+      studentId: null,
+      hostStudentId: fr.host_student_id ?? student?.student_id ?? null,
       changeType: 'cancelled',
       oldAnswers: fr.answers ?? null,
       newAnswers: null,
@@ -848,6 +852,7 @@ export default function KioskPage() {
     logRegistrationChange({
       registrationId, eventId: event.event_id, eventName: event.name,
       studentName: `${name}(${student.name} 親友)`,
+      studentId: null, hostStudentId: student.student_id,
       changeType: 'created', oldAnswers: null,
       newAnswers: friendAnswersForLog,
     })
@@ -940,6 +945,7 @@ export default function KioskPage() {
     logRegistrationChange({
       registrationId, eventId: event.event_id, eventName: event.name,
       studentName: `${name}（${student.name} 親友）`,
+      studentId: null, hostStudentId: student.student_id,
       changeType: 'created', oldAnswers: null,
       newAnswers: friendAnswersForLog,
     })
@@ -1002,6 +1008,8 @@ export default function KioskPage() {
       eventId,
       eventName: eventItem?.event.name ?? '',
       studentName: student?.name ?? '',
+      studentId: student?.student_id ?? null,
+      hostStudentId: null,
       changeType: 'cancelled',
       oldAnswers: reg.answers ?? null,
       newAnswers: null,
@@ -1041,6 +1049,8 @@ export default function KioskPage() {
           eventId: event.event_id,
           eventName: event.name,
           studentName: student.name,
+          studentId: student.student_id,
+          hostStudentId: null,
           changeType: 'modified',
           oldAnswers,
           newAnswers: answers,
@@ -1054,6 +1064,8 @@ export default function KioskPage() {
           eventId: event.event_id,
           eventName: event.name,
           studentName: student.name,
+          studentId: student.student_id,
+          hostStudentId: null,
           changeType: 'created',
           oldAnswers: null,
           newAnswers: answers,

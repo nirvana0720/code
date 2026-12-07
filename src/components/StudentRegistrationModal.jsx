@@ -83,6 +83,8 @@ export default function StudentRegistrationModal({ open, onClose, onSuccess, eve
       eventId,
       eventName: event.name,
       studentName: selectedStudent?.name ?? '',
+      studentId: studentSelectedId,
+      hostStudentId: null,
       changeType: 'created',
       oldAnswers: null,
       newAnswers: studentAnswers,

@@ -201,7 +201,29 @@ WITH checks(seq, migration_file, note, ok) AS (
    AND to_regclass('public.event_purge_log') IS NOT NULL
    AND to_regproc('snapshot_event_stats') IS NOT NULL
    AND to_regproc('purge_expired_event_data') IS NOT NULL
-   AND EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'purge_expired_event_data'))
+   AND EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'purge_expired_event_data')),
+
+  (96, 'add_dashboard_and_class_leaders.sql → rpc_dashboard.sql',
+   'events.target_count／volunteer_ratio／compare_event_id、registration_changes.student_id／host_student_id 欄位、class_leaders／dashboard_share_links 表、rpc_dashboard.sql 全部 13 支函式（綜合看板 第 1 批，2026-12-07；❌ 時先跑 add_dashboard_and_class_leaders.sql 再跑 rpc_dashboard.sql）',
+   (SELECT count(*) = 3 FROM information_schema.columns
+     WHERE table_name='events' AND column_name IN ('target_count','volunteer_ratio','compare_event_id'))
+   AND (SELECT count(*) = 2 FROM information_schema.columns
+     WHERE table_name='registration_changes' AND column_name IN ('student_id','host_student_id'))
+   AND to_regclass('public.class_leaders') IS NOT NULL
+   AND to_regclass('public.dashboard_share_links') IS NOT NULL
+   AND to_regprocedure('mask_name(text)') IS NOT NULL
+   AND to_regprocedure('dashboard_session_ids(jsonb)') IS NOT NULL
+   AND to_regprocedure('dashboard_is_in_progress(uuid)') IS NOT NULL
+   AND to_regprocedure('dashboard_event_rows(uuid)') IS NOT NULL
+   AND to_regprocedure('dashboard_net_cancels(uuid)') IS NOT NULL
+   AND to_regprocedure('dashboard_roster()') IS NOT NULL
+   AND to_regprocedure('dashboard_compare(uuid)') IS NOT NULL
+   AND to_regprocedure('dashboard_event_data(uuid)') IS NOT NULL
+   AND to_regprocedure('admin_get_dashboard(uuid)') IS NOT NULL
+   AND to_regprocedure('admin_regenerate_dashboard_share_link()') IS NOT NULL
+   AND to_regprocedure('public_dashboard_list(text)') IS NOT NULL
+   AND to_regprocedure('public_dashboard_event(text,uuid)') IS NOT NULL
+   AND to_regprocedure('kiosk_get_leader_overview(text)') IS NOT NULL)
 )
 SELECT
   seq AS "順序",

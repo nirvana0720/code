@@ -220,10 +220,17 @@
 |------|------|------|
 | 95 | `rpc_events.sql` → `add_event_archive_and_retention.sql` | **執行順序（單一正確順序，沒有循環依賴）：先重跑第 84 項 `rpc_events.sql`**（主檔原地新增 `snapshot_event_stats(uuid)`、`purge_expired_event_data(boolean)`，皆 SECURITY DEFINER、已 REVOKE PUBLIC／anon／authenticated；plpgsql 執行時才檢查資料表，表還沒建也能先建函式），**再跑 `add_event_archive_and_retention.sql`**（`events` 加 `archived_at`／`archived_prev_status`／`purged_at`；新表 `event_stats_snapshots`、`event_purge_log`，RLS：authenticated 只能讀、anon 無權限；最後排 pg_cron 工作 `purge_expired_event_data` 每天台北 03:17 執行，排上時函式已存在）。保存期限：一般活動結束滿 3 年、定期活動（`is_recurring`）結束滿 3 個月，常數在 `rpc_events.sql` 的 `purge_expired_event_data` 開頭，分院要改就改那裡。⚠️ **排程第一次執行前先跑 `preview_event_purge.sql`**（只預覽、不刪除）確認會清掉哪些活動；不同意就先 `SELECT cron.unschedule('purge_expired_event_data');`。⚠️ **先跑 SQL 再部署前端**：前端活動清單會讀 `archived_at`／`purged_at`，欄位不存在時封存按鈕會失敗。測試專案可用 `test_event_retention.sql`＋`test_event_retention_cleanup.sql` 驗證（**只能在測試專案跑**） |
 
+## 第二十階段：綜合看板 第 1 批（資料庫＋統計）（2026-12-07）
+
+| 順序 | 檔案 | 說明 |
+|------|------|------|
+| 96 | `add_dashboard_and_class_leaders.sql` → `rpc_dashboard.sql` | **執行順序：先跑 `add_dashboard_and_class_leaders.sql`**（`events` 加 `target_count`／`volunteer_ratio`（INTEGER，CHECK > 0）、`compare_event_id`（UUID → events，ON DELETE SET NULL，CHECK 不能是自己）；`registration_changes` 加 `student_id`／`host_student_id`（TEXT，不加外鍵）並回填舊資料（報名還在 → 直接帶入；已取消 → 唯一同名學員才補；只補 NULL，重跑不覆蓋）＋索引 `(event_id, student_id)`；新表 `class_leaders`（班級幹部，UNIQUE (student_id, class_name, COALESCE(group_name,''))，RLS：authenticated 全權、anon 無權限）、`dashboard_share_links`（分享看板網址，部分唯一索引保證同時只有一條有效，RLS：authenticated 只能讀、anon 無權限）），**再跑 `rpc_dashboard.sql`**（新主檔：內部函式 `mask_name`、`dashboard_session_ids`、`dashboard_is_in_progress`、`dashboard_event_rows`、`dashboard_net_cancels`、`dashboard_roster`、`dashboard_compare`、`dashboard_event_data`，皆 REVOKE PUBLIC／anon／authenticated；`admin_get_dashboard`、`admin_regenerate_dashboard_share_link` 只 GRANT authenticated 且函式內檢查管理員；`public_dashboard_list`、`public_dashboard_event`、`kiosk_get_leader_overview` GRANT anon、authenticated）。不改 `rpc_events.sql`（`dashboard_event_rows` 與 `snapshot_event_stats` 的 rows 判斷規則相同，改一邊要同步改另一邊）。⚠️ **先跑 SQL 再部署前端**：前端寫報名異動紀錄會帶 `student_id`／`host_student_id`，欄位不存在時紀錄寫入失敗。測試專案可用 `test_dashboard.sql`＋`test_dashboard_cleanup.sql` 驗證（**只能在測試專案跑**） |
+
 ### 不需要執行的檔案（一次性測試／除錯用，已在正式環境清除）
 
 `debug_identity_values.sql`、`test_dormitory_chore_tabs.sql`、`test_dormitory_chore_tabs_cleanup.sql`、
-`test_head_leader_board.sql`、`test_head_leader_board_cleanup.sql`、`temp_grant_for_chore_roster_test.sql`
+`test_head_leader_board.sql`、`test_head_leader_board_cleanup.sql`、`temp_grant_for_chore_roster_test.sql`、
+`test_event_retention.sql`、`test_event_retention_cleanup.sql`、`test_dashboard.sql`、`test_dashboard_cleanup.sql`
 ——這些是驗證假資料或除錯查詢用，不是 schema migration，新環境不用跑。
 
 ### 不列入排程的獨立小工具

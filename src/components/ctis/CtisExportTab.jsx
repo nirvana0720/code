@@ -1,12 +1,12 @@
 // 「📤 CTIS 匯出」分頁主體：讀設定／欄位對應記憶／本活動動態欄位與場次欄位，分三個區塊：
-// ① 模板與欄位對應 ② 活動時間設定 ③ 預覽與匯出（下一版提供）。
+// ① 模板與欄位對應 ② 活動時間設定 ③ 預覽與匯出（CtisPreviewTable）。
 // 所有計算都呼叫 src/lib/ctis/（第 1 批），這裡只管畫面、草稿與存檔。有未存檔的修改時，切換分頁或離開前會提醒。
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   getCtisSettings, getCtisMemory, saveCtisSettings, appendEventFields,
   getEventFields, getEventSessionFields, getEventSessions,
 } from '../../lib/supabase'
-import { suggestAllMappings } from '../../lib/ctis/ctisSuggest'
+import { suggestAllMappings, dropInvalidOneIfAnswered } from '../../lib/ctis/ctisSuggest'
 import { candidateColumnsForFields, applyCreatedFields } from '../../lib/ctis/ctisFieldsFromTemplate'
 import { withEventDates } from '../../lib/ctis/ctisTimes'
 import { headerKey } from '../../lib/ctis/ctisHeader'
@@ -14,6 +14,7 @@ import CtisTemplateUpload from './CtisTemplateUpload'
 import CtisColumnMapTable from './CtisColumnMapTable'
 import CtisCreateFieldsModal from './CtisCreateFieldsModal'
 import CtisTimeSettings from './CtisTimeSettings'
+import CtisPreviewTable from './CtisPreviewTable'
 import { fieldOptionValue } from './CtisColumnMapRow'
 
 const SECTIONS = [
@@ -97,7 +98,8 @@ export default function CtisExportTab({ event, registrationCount = 0, onFieldsCh
     const s = setRes.settings
     const base = {
       template_name: s.template_name ?? null,
-      columns: s.columns || [],
+      // 不是「需填1」的欄卻勾著「有回答就填 1」→ 自動取消
+      columns: dropInvalidOneIfAnswered(s.columns || []),
       time_settings: withEventDates(s.time_settings, event),
       include_rejected: !!s.include_rejected,
     }
@@ -140,7 +142,7 @@ export default function CtisExportTab({ event, registrationCount = 0, onFieldsCh
   const update = patch => { setDraft(prev => ({ ...prev, ...patch })); setMsg(''); setError('') }
 
   function handleTemplateApply(newColumns, fileName, message) {
-    update({ template_name: fileName, columns: suggestAllMappings(newColumns, suggestCtx) })
+    update({ template_name: fileName, columns: dropInvalidOneIfAnswered(suggestAllMappings(newColumns, suggestCtx)) })
     setMsg(message)
   }
 
@@ -163,6 +165,17 @@ export default function CtisExportTab({ event, registrationCount = 0, onFieldsCh
     if (!success) { setError(err); return }
     setSavedSnapshot(JSON.stringify(draft))
     setMsg('✅ 已儲存 CTIS 匯出設定，欄位對應也記下來了，下次其他活動用同樣的欄名會自動帶入。')
+  }
+
+  /** 「也匯出未核准的人」：只改這一項並馬上存（用上次儲存的設定，不會連帶存到還沒儲存的其他修改）。回傳錯誤訊息（成功回 null） */
+  async function handleIncludeRejected(value) {
+    const saved = savedSnapshot ? JSON.parse(savedSnapshot) : { ...draft }
+    const next = { ...saved, include_rejected: value }
+    const res = await saveCtisSettings(eventId, next)
+    if (!res.success) return res.error
+    setSavedSnapshot(JSON.stringify(next))
+    setDraft(prev => ({ ...prev, include_rejected: value }))
+    return null
   }
 
   /** 依模板建立報名欄位：只新增欄位 → 對應改成指向新欄位 → 存設定。回傳錯誤訊息（成功回 null） */
@@ -208,7 +221,7 @@ export default function CtisExportTab({ event, registrationCount = 0, onFieldsCh
   return (
     <div ref={rootRef} className="space-y-6">
       <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-base text-amber-800">
-        把本活動的報名資料，依山上「CTIS 批次匯入模板」的欄位整理成 Excel。先上傳模板、確認每一欄要填什麼，再設定活動時間；預覽與匯出下一版提供。
+        把本活動的報名資料，依山上「CTIS 批次匯入模板」的欄位整理成 Excel。先上傳模板、確認每一欄要填什麼，再設定活動時間，最後到「③ 預覽與匯出」檢查並下載 Excel。
       </div>
 
       <div className="sticky top-0 z-10 bg-white/95 backdrop-blur border border-gray-200 rounded-xl px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
@@ -249,6 +262,7 @@ export default function CtisExportTab({ event, registrationCount = 0, onFieldsCh
             <CtisColumnMapTable
               columns={draft.columns}
               fieldOptions={fieldOptions}
+              suggestCtx={suggestCtx}
               onChangeColumn={handleChangeColumn}
               onApplySuggestions={handleApplySuggestions}
               onOpenCreateFields={() => setShowCreate(true)}
@@ -263,10 +277,14 @@ export default function CtisExportTab({ event, registrationCount = 0, onFieldsCh
       )}
 
       {section === 'preview' && (
-        <div className="bg-gray-100 border border-gray-200 rounded-xl px-5 py-10 text-center">
-          <p className="text-lg text-gray-500">③ 預覽與匯出：下一版提供</p>
-          <p className="text-base text-gray-400 mt-2">目前可以先把模板、欄位對應和活動時間設定好並儲存。</p>
-        </div>
+        <CtisPreviewTable
+          event={event}
+          columns={draft.columns}
+          timeSettings={draft.time_settings}
+          includeRejected={draft.include_rejected}
+          onIncludeRejectedChange={handleIncludeRejected}
+          dirty={dirty}
+        />
       )}
 
       {showCreate && (

@@ -2,13 +2,14 @@
 // （全站請照舊從 src/lib/supabase.js import）
 import { supabase } from './client'
 import { syncAttendDatesField, syncTimeSlotFields, cleanupOppositeMultiDayFields } from './events'
-import { buildCopiedEventRow, stripChildRow, shiftDate, daysBetween, remapSessionRefs } from '../eventCopyHelpers'
+import { buildCopiedEventRow, stripChildRow, shiftDate, daysBetween, remapSessionRefs, buildCopiedCtisSettings } from '../eventCopyHelpers'
 
 /**
  * 複製來源活動成新活動。
  * 複製：events（排除清單以外全部欄位）、event_fields、event_sessions（日期平移）、
- *       event_session_fields（場次 id 換新）、event_donor_fields、volunteer_event_access。
- * 不複製：報名、異動紀錄、功德主名單、排車、坡務、總領隊、統計快照、清除紀錄。
+ *       event_session_fields（場次 id 換新）、event_donor_fields、volunteer_event_access、
+ *       event_ctis_settings（CTIS 匯出設定，時間設定裡的日期平移）。
+ * 不複製：報名、異動紀錄、功德主名單、排車、坡務、總領隊、統計快照、清除紀錄、CTIS 手改格。
  * 任何一步失敗就刪掉剛建立的新活動（子資料 CASCADE 一起刪），來源活動不會被改動。
  * @returns {{ success: boolean, newEventId: string|null, droppedRefs: Array<{field_key, session_id}>, error: string|null }}
  */
@@ -17,15 +18,16 @@ export async function copyEventAsNew(sourceEventId, { name, date_start, date_end
   if (!name || !name.trim()) return fail('請輸入新活動名稱')
 
   // ── 1. 先把來源資料全部讀齊（讀失敗就什麼都不建）──
-  const [evRes, fRes, sRes, sfRes, dfRes, vRes] = await Promise.all([
+  const [evRes, fRes, sRes, sfRes, dfRes, vRes, ctisRes] = await Promise.all([
     supabase.from('events').select('*').eq('event_id', sourceEventId).single(),
     supabase.from('event_fields').select('*').eq('event_id', sourceEventId).order('sort_order', { ascending: true }),
     supabase.from('event_sessions').select('*').eq('event_id', sourceEventId).order('sort_order', { ascending: true }),
     supabase.from('event_session_fields').select('*').eq('event_id', sourceEventId).order('sort_order', { ascending: true }),
     supabase.from('event_donor_fields').select('*').eq('event_id', sourceEventId).order('field_order', { ascending: true }),
     supabase.from('volunteer_event_access').select('volunteer_id').eq('event_id', sourceEventId),
+    supabase.from('event_ctis_settings').select('template_name, columns, time_settings, include_rejected').eq('event_id', sourceEventId).maybeSingle(),
   ])
-  const readErr = [evRes, fRes, sRes, sfRes, dfRes, vRes].find(r => r.error)
+  const readErr = [evRes, fRes, sRes, sfRes, dfRes, vRes, ctisRes].find(r => r.error)
   if (readErr) return fail(`讀取原活動資料失敗：${readErr.error.message}`)
   const source = evRes.data
   if (!source) return fail('找不到原活動')
@@ -90,6 +92,13 @@ export async function copyEventAsNew(sourceEventId, { name, date_start, date_end
   if (access.length > 0) {
     const { error } = await supabase.from('volunteer_event_access').insert(access)
     if (error) return rollback('義工存取設定', error.message)
+  }
+
+  // ── 7-1. CTIS 匯出設定（時間設定裡的日期平移；不複製手改格）──
+  const ctisRow = buildCopiedCtisSettings(ctisRes.data, newId, shiftDays)
+  if (ctisRow) {
+    const { error } = await supabase.from('event_ctis_settings').insert(ctisRow)
+    if (error) return rollback('CTIS 匯出設定', error.message)
   }
 
   // ── 8. 日期相關動態欄位依新日期重新產生（與 EventDetailPage 儲存設定流程相同）──

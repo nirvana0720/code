@@ -97,7 +97,7 @@
 | `ctisExport.js` | 產生 xlsx：第 1 列模板原標題，其後資料；**每格 `t:'s'`（文字）**；檔名 `民國年_活動名稱_CTIS匯入_MMDD.xlsx` |
 | `ctisFieldsFromTemplate.js` | 故事 C：從欄位清單產生要新增的動態欄位（型別依 rule.format／allowed） |
 
-設定值集中在 **`src/config/ctisRules.js`**：內建欄名規則表、各餐預設時間（早齋 06:30、午齋 11:30、藥石 17:30，每場可改）、複姓清單、交通選項關鍵字、身分別預設對照。分院要調只改這檔。
+設定值集中在 **`src/config/ctisRules.js`**：內建欄名規則表、各餐預設時間（早齋 06:00、午齋 11:30、藥石 17:30，每場可改）、複姓清單、交通選項關鍵字、身分別預設對照。分院要調只改這檔。
 
 ### 3.1 mapping 的五種類型
 ```
@@ -139,7 +139,7 @@
 ### 3.4 時間與用齋（`ctisTimes.js`）
 活動時間設定 `time_settings`：
 ```
-{ meals: { breakfast:'06:30', lunch:'11:30', dinner:'17:30' },
+{ meals: { breakfast:'06:00', lunch:'11:30', dinner:'17:30' },
   shuttle: { depart_date, depart_time, arrive_date, arrive_time, leave_date, leave_time },   // 精舍車
   default:  { arrive_date, arrive_time, leave_date, leave_time } }                          // 其他人
 ```

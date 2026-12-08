@@ -2,7 +2,7 @@
 import CtisColumnMapRow, { KIND_OPTIONS } from './CtisColumnMapRow'
 
 export default function CtisColumnMapTable({
-  columns, fieldOptions, onChangeColumn, onApplySuggestions, onOpenCreateFields, candidateCount,
+  columns, fieldOptions, suggestCtx, onChangeColumn, onApplySuggestions, onOpenCreateFields, candidateCount,
 }) {
   const counts = KIND_OPTIONS.map(k => ({
     ...k,
@@ -44,13 +44,17 @@ export default function CtisColumnMapTable({
         </div>
       </div>
 
+      <p className="text-base text-gray-700 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 mb-3">
+        資料來源＝這一欄的資料從哪裡來：學員資料（學員管理）、對應報名欄位（學員報名時填的答案）、系統計算、師父填、留空。
+      </p>
+
       <div className="overflow-x-auto border border-gray-200 rounded-lg">
         <table className="min-w-full">
           <thead className="bg-gray-50 text-gray-600 text-sm">
             <tr>
               <th className="px-3 py-2 text-left w-10">#</th>
               <th className="px-3 py-2 text-left">模板欄名</th>
-              <th className="px-3 py-2 text-left">分類</th>
+              <th className="px-3 py-2 text-left">資料來源</th>
               <th className="px-3 py-2 text-left">細項</th>
             </tr>
           </thead>
@@ -61,6 +65,7 @@ export default function CtisColumnMapTable({
                 column={c}
                 index={i}
                 fieldOptions={fieldOptions}
+                suggestCtx={suggestCtx}
                 onChange={next => onChangeColumn(i, next)}
               />
             ))}

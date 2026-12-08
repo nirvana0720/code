@@ -7,7 +7,7 @@ export const CTIS_ID_HEADER = '學員編號'
 export const CTIS_NAME_HEADER = '姓名'
 
 // 各餐預設時間（每場活動可在「活動時間設定」改）
-export const DEFAULT_MEAL_TIMES = { breakfast: '06:30', lunch: '11:30', dinner: '17:30' }
+export const DEFAULT_MEAL_TIMES = { breakfast: '06:00', lunch: '11:30', dinner: '17:30' }
 
 // 欄名（去日期後）→ 哪一餐
 export const MEAL_HEADERS = { 早齋: 'breakfast', 午齋: 'lunch', 藥石: 'dinner' }

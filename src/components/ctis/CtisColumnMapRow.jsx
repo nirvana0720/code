@@ -1,6 +1,6 @@
-// CTIS 匯出 ①：欄位對應表的一列——欄名、山上說明（可收合）、分類下拉、細項（選欄位／選項對照／計算種類／統一值）。
+// CTIS 匯出 ①：欄位對應表的一列——欄名、山上說明（可收合）、資料來源下拉、細項（選欄位／選項對照／計算種類／統一值）。
 // 只負責顯示與改 mapping，計算一律由 src/lib/ctis/ 處理。
-import { buildIdentityOptionMap } from '../../lib/ctis/ctisSuggest'
+import { buildIdentityOptionMap, withEditedFlag, allowsOneIfAnswered } from '../../lib/ctis/ctisSuggest'
 
 export const KIND_OPTIONS = [
   { value: 'student', label: '學員資料' },
@@ -114,10 +114,11 @@ function OptionMapEditor({ field, allowed, optionMap, onChange }) {
   )
 }
 
-export default function CtisColumnMapRow({ column, index, fieldOptions, onChange }) {
+export default function CtisColumnMapRow({ column, index, fieldOptions, suggestCtx, onChange }) {
   const m = column.mapping || { kind: 'manual' }
   const allowed = column.rule?.allowed || []
-  const setMapping = mapping => onChange({ ...column, mapping, edited: true })
+  // 改回跟系統建議完全一樣 → 小標恢復原本的來源；不一樣 → 已手動調整（比對在 ctisSuggest.js）
+  const setMapping = mapping => onChange(withEditedFlag(column, mapping, suggestCtx))
 
   const selectedField = m.kind === 'field'
     ? fieldOptions.find(o => o.value === fieldOptionValue(m.fieldKey, m.sessionId))
@@ -184,8 +185,8 @@ export default function CtisColumnMapRow({ column, index, fieldOptions, onChange
                 onChange={optionMap => setMapping({ ...m, optionMap })}
               />
             )}
-            {selectedField && (
-              <label className="flex items-center gap-2 mt-2 text-sm text-gray-600">
+            {selectedField && allowsOneIfAnswered(column) && (
+              <label className="flex items-center gap-2 mt-2 text-base text-gray-600">
                 <input
                   type="checkbox"
                   className="w-4 h-4 accent-blue-600"

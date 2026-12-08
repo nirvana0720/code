@@ -30,6 +30,7 @@ import {
   syncAttendDatesField,
   syncTimeSlotFields,
   cleanupOppositeMultiDayFields,
+  applyTemplateCtisColumns,
 } from '../../lib/supabase'
 import {
   sessionFieldsForPeriod,
@@ -866,6 +867,7 @@ export default function EventDetailPage() {
                 onClick={() => {
                   if (fields.length === 0 || window.confirm(`套用「${tmpl.name}」後，目前設定的欄位將全部被取代。確定要繼續嗎？`)) {
                     setFields((tmpl.fields || []).map(f => ({ ...f })))
+                    if (tmpl.ctis_columns?.length) applyTemplateCtisColumns(id, tmpl.ctis_columns)
                   }
                 }}
                 className="border border-dashed border-gray-300 text-gray-500 hover:bg-gray-50 text-sm px-4 py-2 rounded-lg transition-colors"

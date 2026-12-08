@@ -172,11 +172,17 @@ export async function importStudents(rows, opts = {}) {
  * @param {{ name: string, phone: string, classes: Array<{class_name, group_name}> }} data
  * @returns {{ success: boolean, error: string|null }}
  */
-export async function updateStudentFull(studentId, { name, phone, classes }) {
+export async function updateStudentFull(studentId, { name, phone, classes, ctis_student_id }) {
+  const patch = { name, phone: phone || null }
+  // CTIS 學編（只有 A 開頭學員會傳；沒傳就不動，空白存 null）
+  if (ctis_student_id !== undefined) patch.ctis_student_id = String(ctis_student_id ?? '').trim() || null
   const { error: studentErr } = await supabase
     .from('students')
-    .update({ name, phone: phone || null })
+    .update(patch)
     .eq('student_id', studentId)
+  if (studentErr?.code === '23505' && patch.ctis_student_id) {
+    return { success: false, error: '這個 CTIS 學編已經登記在另一位學員身上，請確認。' }
+  }
   if (studentErr) return { success: false, error: studentErr.message }
 
   const { error: delErr } = await supabase

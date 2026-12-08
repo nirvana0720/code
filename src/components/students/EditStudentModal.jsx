@@ -1,7 +1,9 @@
 // 學員管理「編輯學員」視窗（點學員姓名開啟，可改姓名/電話/班級；從 StudentsPage.jsx 搬出）
 // 最下方「刪除學員」：只有完全沒有報名、代報、功德主紀錄的學員才可以刪（見 getStudentDeleteBlockers）
+// A 開頭（非在籍）學員多一格「CTIS 學編」：CTIS 匯出時用這個學編（格式整理與檢查用 src/lib/ctis/ctisPreview.js）
 import { useState, useEffect } from 'react'
-import { updateStudentFull, getStudentDeleteBlockers, deleteStudent } from '../../lib/supabase'
+import { updateStudentFull, getStudentDeleteBlockers, deleteStudent, getStudentBrief } from '../../lib/supabase'
+import { toHalfWidth, normalizeCtisIdInput } from '../../lib/ctis/ctisPreview'
 import { describeDeleteBlockers, deleteFailedText, DELETE_INFO_TEXT } from '../../lib/studentDeleteHelpers'
 
 function formFromStudent(student) {
@@ -14,13 +16,19 @@ function formFromStudent(student) {
     name: student.name || '',
     phone: student.phone || '',
     classes: classes.length > 0 ? classes : [{ class_name: '', group_name: '' }],
+    ctis_student_id: student.ctis_student_id || '',
   }
 }
+
+const isAStudent = id => /^A/i.test(String(id || ''))
 
 export default function EditStudentModal({ student, onClose, onSaved, onDeleted }) {
   const [editForm, setEditForm] = useState(() => formFromStudent(student))
   const [editError, setEditError] = useState('')
   const [editSaving, setEditSaving] = useState(false)
+  const showCtis = isAStudent(student.student_id)
+  const [ctisLoaded, setCtisLoaded] = useState(!showCtis)
+  const ctisCheck = editForm.ctis_student_id.trim() ? normalizeCtisIdInput(editForm.ctis_student_id) : { value: '', error: null }
 
   // 刪除學員：null＝查詢中；{ canDelete, message }＝查詢結果
   const [deleteCheck, setDeleteCheck] = useState(null)
@@ -35,6 +43,19 @@ export default function EditStudentModal({ student, onClose, onSaved, onDeleted 
     })
     return () => { alive = false }
   }, [student.student_id])
+
+  // A 開頭學員：讀目前登記的 CTIS 學編（學員清單沒有帶這一欄）
+  useEffect(() => {
+    if (!showCtis) return undefined
+    let alive = true
+    getStudentBrief(student.student_id).then(({ student: s, error }) => {
+      if (!alive) return
+      if (error) setEditError(error)
+      else setEditForm(f => ({ ...f, ctis_student_id: s?.ctis_student_id || '' }))
+      setCtisLoaded(true)
+    })
+    return () => { alive = false }
+  }, [showCtis, student.student_id])
 
   function updateEditClassRow(idx, patch) {
     setEditForm(f => ({
@@ -54,15 +75,19 @@ export default function EditStudentModal({ student, onClose, onSaved, onDeleted 
   async function handleEditSave(e) {
     e.preventDefault()
     if (!editForm.name.trim()) return setEditError('姓名為必填')
+    if (showCtis && ctisCheck.error) return setEditError(ctisCheck.error)
+    if (showCtis && !ctisLoaded) return setEditError('CTIS 學編還在讀取中，請稍等一下再按儲存。')
 
     setEditSaving(true)
-    const { success, error } = await updateStudentFull(editForm.student_id, {
+    const payload = {
       name: editForm.name.trim(),
       phone: editForm.phone.trim(),
       classes: editForm.classes
         .filter(c => c.class_name.trim())
         .map(c => ({ class_name: c.class_name.trim(), group_name: c.group_name.trim() })),
-    })
+    }
+    if (showCtis) payload.ctis_student_id = ctisCheck.value || null
+    const { success, error } = await updateStudentFull(editForm.student_id, payload)
     setEditSaving(false)
     if (!success) return setEditError(`儲存失敗：${error}`)
     onClose()
@@ -113,6 +138,23 @@ export default function EditStudentModal({ student, onClose, onSaved, onDeleted 
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
             />
           </div>
+
+          {showCtis && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">CTIS 學編</label>
+              <input
+                type="text"
+                value={editForm.ctis_student_id}
+                disabled={!ctisLoaded}
+                onChange={e => setEditForm(f => ({ ...f, ctis_student_id: toHalfWidth(e.target.value).toUpperCase() }))}
+                placeholder={ctisLoaded ? '可留空；CTIS 匯出時用這個學編' : '讀取中…'}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:bg-gray-50"
+              />
+              {ctisCheck.error
+                ? <p className="text-xs text-red-500 mt-1">{ctisCheck.error}</p>
+                : <p className="text-xs text-gray-400 mt-1">非在籍學員在 CTIS 的學員編號；有填的話，CTIS 匯出就不用再手動報名</p>}
+            </div>
+          )}
 
           <div>
             <div className="flex items-center justify-between mb-1">

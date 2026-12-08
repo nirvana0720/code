@@ -207,4 +207,5 @@ export {
   assignCtisIdToGuest,
   setStudentCtisId,
   markExportedAsCtisRegistered,
+  appendEventFields,
 } from './api/ctis'

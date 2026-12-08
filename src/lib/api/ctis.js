@@ -188,6 +188,49 @@ export async function setStudentCtisId(studentId, ctisId) {
   return { success: true, error: null }
 }
 
+/**
+ * 依模板新增報名欄位（故事 C）：只 insert 新欄位，不刪不改現有欄位（不可用 saveEventFields，它會先刪光再重建）。
+ * sort_order 接在現有最大值後面；field_key 與現有欄位重複就加 _2、_3…
+ * @param {string} eventId
+ * @param {Array<{field_key, field_label, field_type, options?, required?, show_if?, header?}>} newFields
+ * @returns {{ success:boolean, created:Array<object>, error:string|null }} created 每筆帶回 header（若有）與最終 field_key
+ */
+export async function appendEventFields(eventId, newFields) {
+  const list = (newFields || []).filter(f => f?.field_key && f?.field_label)
+  if (list.length === 0) return { success: true, created: [], error: null }
+
+  const { data: existing, error: readErr } = await supabase
+    .from('event_fields').select('field_key, sort_order').eq('event_id', eventId)
+  if (readErr) return { success: false, created: [], error: friendly(readErr, '讀取本活動現有欄位失敗，沒有新增任何欄位，請再試一次。') }
+
+  const usedKeys = new Set((existing || []).map(f => f.field_key))
+  let order = Math.max(0, ...(existing || []).map(f => Number(f.sort_order) || 0))
+  const created = list.map(f => {
+    const base = String(f.field_key).trim()
+    let key = base, n = 2
+    while (usedKeys.has(key)) key = `${base}_${n++}`
+    usedKeys.add(key)
+    return { ...f, field_key: key, sort_order: ++order }
+  })
+
+  const rows = created.map(f => ({
+    event_id: eventId,
+    field_key: f.field_key,
+    field_label: f.field_label,
+    field_type: f.field_type || 'text',
+    options: f.options || [],
+    show_if: f.show_if || null,
+    sort_order: f.sort_order,
+    required: !!f.required,
+    placeholder: f.placeholder || null,
+    dashboard_role: null,
+    option_meta: null,
+  }))
+  const { error } = await supabase.from('event_fields').insert(rows)
+  if (error) return { success: false, created: [], error: friendly(error, '新增報名欄位失敗，沒有新增任何欄位，請再試一次。') }
+  return { success: true, created, error: null }
+}
+
 /** 匯出後把這些報名標成「已在 CTIS 報名」（沿用山上審核的狀態） */
 export async function markExportedAsCtisRegistered(regIds) {
   return setApprovalStatus(regIds, 'ctis_registered')

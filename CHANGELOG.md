@@ -275,6 +275,7 @@
 - **整理：功德主管理頁拆成共用元件**（`src/components/donors/`、`src/lib/donors/`、`src/config/donorFields.js`），功能不變、無資料庫異動，分院同步程式碼即可。⚠️ 若分院自己改過 `DonorManagePage.jsx`，Sync fork 時可能衝突，請把修改搬到對應的新檔案。
 - **新增：回山活動專用的功德主管理頁**：精舍法會與回山（勾「此活動含功德主通知」）的功德主頁分開，活動詳細頁的「🪷 功德主管理」會依活動類型進到對應頁面（舊網址 `/donors` 打開回山活動會自動導到新頁）。回山頁預設欄位為「合影波次」「備註」（可改名、可排序、不可刪除），可另外自訂欄位；LINE 訊息會帶入所有欄位（合影波次、自訂欄位各一行、備註放最後），發送前可預覽；名單顯示車次與 LINE 綁定狀態；只能匯入已報名本活動的人（查無報名一律排除），單筆新增也只能從已報名的學員選。精舍法會頁移除「📨 發送功德主通知」按鈕。活動設定（新增活動、活動設定頁）依活動類型只顯示對應的勾選框，切換類型時自動取消另一個並提醒。回山活動在後台刷卡報到頁不顯示紫色功德主卡片、不出單（精舍法會照舊）。修正合影波次沒有帶入 LINE 訊息的問題。無資料庫異動、Edge Function 不用重新部署，分院同步程式碼即可。
 - **調整：後台刷卡報到頁頂端的「出單份數」「功德主明細」只在精舍法會活動顯示**：回山等其他活動本來就不出單、不顯示功德主卡片，這兩項只會造成誤會，現在不顯示。修改 `CheckinPage.jsx`，無資料庫異動。
+- **新增（開發中，第 1 批，尚無畫面）：CTIS 批次匯入 Excel 匯出的資料庫與邏輯** ⚠️ 需另外處理：分院需執行 add_ctis_export.sql。新增三張表 `event_ctis_settings`（每場活動的 CTIS 匯出設定）、`ctis_column_memory`（欄位對應記憶）、`ctis_cell_overrides`（預覽手改的格子，跟著報名一起刪除），`students` 加 `ctis_student_id`／`origin_host_student_id`（未登入者讀不到），`event_templates` 加 `ctis_columns`；新增匯出邏輯（`src/lib/ctis/`、`src/config/ctisRules.js`、`src/lib/api/ctis.js`）與單元測試 `test/unit_ctis.mjs`。這一批沒有畫面、不影響現有功能。**已 Sync fork 的分院請到 Supabase SQL Editor 執行 `sql/add_ctis_export.sql`**（新建置的環境已包含在 `full_setup_all_in_one.sql` 內，無需另外處理），跑完用 `sql/check_migration_version.sql` 確認第 97 項 ✅。
 
 ---
 

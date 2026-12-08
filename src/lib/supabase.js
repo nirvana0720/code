@@ -194,3 +194,17 @@ export {
 
 // 綜合看板（推動看板、分享看板、班級幹部）
 export * from './api/dashboard'
+
+// CTIS 批次匯入 Excel 匯出（設定、欄位對應記憶、手改格、親友學編）
+export {
+  getCtisSettings,
+  saveCtisSettings,
+  getCtisMemory,
+  getCtisOverrides,
+  saveCtisOverride,
+  clearCtisOverride,
+  getCtisExportData,
+  assignCtisIdToGuest,
+  setStudentCtisId,
+  markExportedAsCtisRegistered,
+} from './api/ctis'

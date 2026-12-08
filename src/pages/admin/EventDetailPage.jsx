@@ -63,6 +63,7 @@ import { targetFieldsToForm, parseTargetFields } from '../../lib/eventTargetFiel
 import { isoToTaipeiInput, taipeiInputToIso, isTaipeiInputPast } from '../../lib/autoLockTime'
 import EventRegistrationsTab from '../../components/EventRegistrationsTab'
 import MountainDataTab from '../../components/MountainDataTab'
+import CtisExportTab from '../../components/ctis/CtisExportTab'
 
 // ── 主頁面 ─────────────────────────────────────────────────
 export default function EventDetailPage() {
@@ -764,6 +765,7 @@ export default function EventDetailPage() {
           { key: 'fields',        label: `動態欄位（${fields.length}）`, adminOnly: true  },
           { key: 'registrations', label: `報名名單（${registrations.length}）`, adminOnly: false },
           { key: 'mountain',      label: '🏯 山上資料匯入',                   adminOnly: true  },
+          { key: 'ctis',          label: '📤 CTIS 匯出',                      adminOnly: true  },
         ].filter(t => !t.adminOnly || isAdmin).map(t => (
           <button
             key={t.key}
@@ -952,6 +954,7 @@ export default function EventDetailPage() {
       {tab === 'mountain' && (
         <MountainDataTab eventId={id} registrations={registrations} onImported={load} />
       )}
+      {tab === 'ctis' && isAdmin && <CtisExportTab event={event} registrationCount={registrations.length} onFieldsChanged={load} />}
     </AdminLayout>
   )
 }

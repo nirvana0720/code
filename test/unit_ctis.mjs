@@ -11,7 +11,7 @@ import {
 } from '../src/lib/ctis/ctisTemplate.js'
 import { suggestMapping, suggestAllMappings } from '../src/lib/ctis/ctisSuggest.js'
 import { computeTransport, buildCarIndex } from '../src/lib/ctis/ctisTransport.js'
-import { computeTimes, mealFlag, splitDateTime } from '../src/lib/ctis/ctisTimes.js'
+import { computeTimes, mealFlag, splitDateTime, withEventDates } from '../src/lib/ctis/ctisTimes.js'
 import { buildCtisRows, splitName, resolveCtisId, overrideAction, YELLOW } from '../src/lib/ctis/ctisBuildRows.js'
 import { validateCell, validateCtisRows, RED } from '../src/lib/ctis/ctisValidate.js'
 import { writeCtisXlsx, ctisExportFileName, buildCtisAoa } from '../src/lib/ctis/ctisExport.js'
@@ -221,6 +221,24 @@ test('時間：自己填的優先；搭精舍車用 shuttle；其他人用 defau
   const car = computeTimes(reg('r1', {}), { timeSettings, upKind: 'small', downKind: 'small' })
   assert.deepEqual([car.arrive_time, car.leave_time, car.depart_date, car.depart_time], ['08:00', '17:00', '', ''])
   assert.deepEqual(splitDateTime('2027/1/5 9:05'), { date: '2027-01-05', time: '09:05' })
+})
+test('時間：搭精舍小車也用精舍車時間；搭學員的車、自行開車用其他人預設', () => {
+  const small = computeTimes(reg('r1', { transport_up: '搭精舍小車', transport_down: '搭精舍小車' }), { timeSettings, upKind: 'small', downKind: 'small' })
+  assert.deepEqual([small.arrive_time, small.leave_time, small.depart_date, small.depart_time], ['07:30', '18:00', '2027-01-15', '05:00'])
+  const upOnly = computeTimes(reg('r1', { transport_up: '搭精舍小車', transport_down: '自行開車' }), { timeSettings, upKind: 'small', downKind: 'small' })
+  assert.deepEqual([upOnly.arrive_time, upOnly.leave_time], ['07:30', '17:00'])
+  const pass = computeTimes(reg('r1', { transport_up: '搭學員的車', transport_down: '搭學員的車' }), { timeSettings, upKind: 'small', downKind: 'small' })
+  assert.deepEqual([pass.arrive_time, pass.leave_time, pass.depart_time], ['08:00', '17:00', ''])
+  const drive = computeTimes(reg('r1', { transport_up: '自行開車', transport_down: '自行開車' }), { timeSettings, upKind: 'small', downKind: 'small' })
+  assert.deepEqual([drive.arrive_time, drive.leave_time], ['08:00', '17:00'])
+  const assigned = computeTimes(reg('r1', { transport_up: '搭學員的車' }), { timeSettings, upKind: 'large', downKind: null })
+  assert.equal(assigned.arrive_time, '07:30')
+})
+test('時間設定：空白日期帶活動開始／結束日，已填的不動', () => {
+  const ts = withEventDates({ shuttle: { arrive_date: '2027-01-14' } }, { date_start: '2027-01-15', date_end: '2027-01-17' })
+  assert.deepEqual([ts.shuttle.depart_date, ts.shuttle.arrive_date, ts.shuttle.leave_date], ['2027-01-15', '2027-01-14', '2027-01-17'])
+  assert.deepEqual([ts.default.arrive_date, ts.default.leave_date, ts.meals.lunch], ['2027-01-15', '2027-01-17', '11:30'])
+  assert.equal(withEventDates({}, { date_start: '2027-01-15' }).default.leave_date, '2027-01-15')
 })
 test('護持只給義工', () => {
   const v = computeTimes(reg('r1', {}), { timeSettings, isVolunteer: true })

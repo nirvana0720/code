@@ -1,12 +1,15 @@
 // 職責：CTIS 時間欄位計算——抵寺／離寺／出發／護持日時、用齋。
 // 規則（技術規格 §3.4）：
-// - 抵寺／離寺：有填 arrive_time／leave_time（datetime）的人用自己的；搭精舍車（去程／回程分開看）用 shuttle；其他人用 default。
+// - 抵寺／離寺：有填 arrive_time／leave_time（datetime）的人用自己的；搭精舍車（含精舍小車；去程／回程分開看）用 shuttle；
+//   其他人（搭學員的車、自行開車、沒填）用 default。
+//   「搭精舍車」＝該方向排在大車，或該方向的交通答案含 TRANSPORT_KEYWORDS.shuttleSmall（精舍小車）。
 // - 出發：去程搭精舍車用 shuttle.depart；其他人空白。
 // - 護持起／迄：身分別為義工才填，等於抵寺／離寺。
 // - 用齋：該欄日期＋餐時間介於抵寺與離寺之間（含等於）→ '1'。
 // - 日期一律 YYYY-MM-DD（西元）、時間 HH:mm。
 
-import { DEFAULT_MEAL_TIMES, defaultTimeSettings } from '../../config/ctisRules'
+import { DEFAULT_MEAL_TIMES, TRANSPORT_KEYWORDS, defaultTimeSettings } from '../../config/ctisRules'
+import { fieldKeysFor } from '../carrangeHelpers'
 
 const pad2 = n => String(n).padStart(2, '0')
 
@@ -43,7 +46,36 @@ export function withDefaultTimeSettings(ts) {
   }
 }
 
+/** 補齊 time_settings，並把空白的日期帶入活動開始日（出發／抵寺）、結束日（離寺）；已填的不動 */
+export function withEventDates(ts, event) {
+  const s = withDefaultTimeSettings(ts)
+  const start = normDate(event?.date_start) || ''
+  const end = normDate(event?.date_end) || start
+  const fill = (v, d) => (v ? v : d)
+  return {
+    meals: s.meals,
+    shuttle: {
+      ...s.shuttle,
+      depart_date: fill(s.shuttle.depart_date, start),
+      arrive_date: fill(s.shuttle.arrive_date, start),
+      leave_date: fill(s.shuttle.leave_date, end),
+    },
+    default: {
+      ...s.default,
+      arrive_date: fill(s.default.arrive_date, start),
+      leave_date: fill(s.default.leave_date, end),
+    },
+  }
+}
+
 const stamp = (date, time) => (date && time ? `${date} ${time}` : '')
+
+/** 這個方向是否搭精舍車（含精舍小車）：排在大車，或答案含「精舍小車」 */
+export function ridesShuttle(reg, dir, kind) {
+  if (kind === 'large') return true
+  const t = String(reg?.answers?.[fieldKeysFor(dir).transport] ?? '')
+  return !!t && TRANSPORT_KEYWORDS.shuttleSmall.some(k => t.includes(k))
+}
 
 /**
  * 計算一個人的時間欄位
@@ -54,18 +86,20 @@ export function computeTimes(reg, { timeSettings, upKind = null, downKind = null
   const ts = withDefaultTimeSettings(timeSettings)
   const ans = reg?.answers || {}
   const own = { arrive: splitDateTime(ans.arrive_time), leave: splitDateTime(ans.leave_time) }
+  const upShuttle = ridesShuttle(reg, 'up', upKind)
+  const downShuttle = ridesShuttle(reg, 'down', downKind)
 
   let arrive
   if (own.arrive.date || own.arrive.time) arrive = own.arrive
-  else if (upKind === 'large') arrive = { date: normDate(ts.shuttle.arrive_date), time: normTime(ts.shuttle.arrive_time) }
+  else if (upShuttle) arrive = { date: normDate(ts.shuttle.arrive_date), time: normTime(ts.shuttle.arrive_time) }
   else arrive = { date: normDate(ts.default.arrive_date), time: normTime(ts.default.arrive_time) }
 
   let leave
   if (own.leave.date || own.leave.time) leave = own.leave
-  else if (downKind === 'large') leave = { date: normDate(ts.shuttle.leave_date), time: normTime(ts.shuttle.leave_time) }
+  else if (downShuttle) leave = { date: normDate(ts.shuttle.leave_date), time: normTime(ts.shuttle.leave_time) }
   else leave = { date: normDate(ts.default.leave_date), time: normTime(ts.default.leave_time) }
 
-  const depart = upKind === 'large'
+  const depart = upShuttle
     ? { date: normDate(ts.shuttle.depart_date), time: normTime(ts.shuttle.depart_time) }
     : { date: '', time: '' }
 

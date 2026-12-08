@@ -63,6 +63,7 @@ export function cellReasonTexts(cell, col) {
         : `${header}依條件必填，不能空白`
       case RED.DATE: return `${header}要填${fmtValueOf('date')}`
       case RED.TIME: return `${header}要填${fmtValueOf('time')}`
+      case RED.RIDE_INFO: return `${header}格式要像「2027-01-15大車/2027-01-15小車」；只有去程寫「2027-01-15大車/」，只有回程寫「/2027-01-15大車」`
       case RED.ONE: return `${header}只能填 1 或留空白`
       case RED.NUMBER: return `${header}只能填數字`
       case RED.ALLOWED: return `${header}只能填：${(rule.allowed || []).join('、')}`

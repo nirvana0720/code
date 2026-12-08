@@ -10,7 +10,7 @@
 
 import { normalizeHeader, headerKey } from './ctisHeader'
 import { computeTransport, buildCarIndex } from './ctisTransport'
-import { computeTimes, mealFlag, normDate } from './ctisTimes'
+import { computeTimes, mealFlag, normDate, hasDateWithoutTime, MISSING_TIME_MSG } from './ctisTimes'
 import {
   CTIS_ID_HEADER, COMPOUND_SURNAMES, LODGING_FIELD_KEYS, STAY_FIELD_KEYS, VOLUNTEER_VALUE,
 } from '../../config/ctisRules'
@@ -19,6 +19,7 @@ export const YELLOW = {
   SPLIT_NAME: '姓名由系統拆開，請確認',
   PLATE_CONFLICT: '去程、回程車牌不同，請確認',
   RECOGNIZED: '學編由系統用姓名＋代報者認出，請確認',
+  NO_TIME: MISSING_TIME_MSG,
 }
 
 /**
@@ -171,6 +172,7 @@ export function buildCtisRows(input) {
       else if (m.kind === 'calc') {
         systemValue = calcValue(m, { transport, times, colDate: col.date, event, timeSettings })
         if (m.calc === 'plate' && transport.plateConflict) flags.push(YELLOW.PLATE_CONFLICT)
+        if (hasDateWithoutTime(m.calc, times)) flags.push(YELLOW.NO_TIME)
       } else if (m.kind === 'manual') systemValue = m.fixed ?? ''
 
       const ov = ovRows[overrideKey(col)]

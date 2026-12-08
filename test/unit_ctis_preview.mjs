@@ -11,10 +11,10 @@ import {
 import {
   suggestMapping, sameMapping, withEditedFlag, allowsOneIfAnswered, dropInvalidOneIfAnswered,
 } from '../src/lib/ctis/ctisSuggest.js'
-import { buildCtisRows, overrideKey, overrideAction } from '../src/lib/ctis/ctisBuildRows.js'
-import { validateCtisRows, RED } from '../src/lib/ctis/ctisValidate.js'
+import { buildCtisRows, overrideKey, overrideAction, YELLOW } from '../src/lib/ctis/ctisBuildRows.js'
+import { validateCtisRows, validateCell, isValidRideInfo, RED } from '../src/lib/ctis/ctisValidate.js'
 import { parseNoteRule } from '../src/lib/ctis/ctisNoteRule.js'
-import { withDefaultTimeSettings } from '../src/lib/ctis/ctisTimes.js'
+import { withDefaultTimeSettings, missingTimeSettings, hasDateWithoutTime, MISSING_TIME_MSG } from '../src/lib/ctis/ctisTimes.js'
 import { DEFAULT_MEAL_TIMES, defaultTimeSettings } from '../src/config/ctisRules.js'
 import { toTemplateCtisColumns } from '../src/lib/templateFromEvent.js'
 
@@ -200,6 +200,74 @@ test('另存範本：有 CTIS 設定才存 columns（不存時間設定）', () 
   assert.deepEqual(out[1], columns[1])
   assert.equal(toTemplateCtisColumns({ columns: [] }), undefined)
   assert.equal(toTemplateCtisColumns(null), undefined)
+})
+
+// ── 搭車資訊專用格式（116 年臘八模板第 8 列原文）────────────────
+const RIDE_INFO_NOTE = '可接受格式: 去程/回程、僅去:去/、僅回:/回'
+test('搭車資訊說明 → 專用格式 ride_info，不當成「去程／回程」選項', () => {
+  const r = parseNoteRule(RIDE_INFO_NOTE)
+  assert.equal(r.format, 'ride_info')
+  assert.deepEqual(r.allowed, [])
+  const withCond = parseNoteRule('搭車為1時必填；' + RIDE_INFO_NOTE)
+  assert.equal(withCond.format, 'ride_info')
+  assert.deepEqual(withCond.allowed, [])
+  assert.deepEqual(withCond.requiredIf, { header: '搭車', value: '1' })
+  assert.deepEqual(parseNoteRule('必填；法師/信眾/義工').allowed, ['法師', '信眾', '義工'], '一般選項不受影響')
+})
+test('搭車資訊格式：來回、僅去、僅回、大車小車都通過', () => {
+  const rule = parseNoteRule(RIDE_INFO_NOTE)
+  for (const v of ['2026-12-12大車/2026-12-12大車', '2026-12-12小車/2026-12-13大車', '2026-12-12大車/', '/2026-12-12小車']) {
+    assert.equal(validateCell(v, rule), null, v)
+  }
+})
+test('搭車資訊格式錯 → 紅（兩邊都空、沒有斜線、字不對、日期不存在、多一個斜線）', () => {
+  const rule = parseNoteRule(RIDE_INFO_NOTE)
+  for (const v of ['/', '2026-12-12大車', '去程/回程', '2026-12-12/2026-12-12', '2026/12/12大車/', '2026-02-30大車/', '2026-12-12大車/2026-12-12小車/']) {
+    assert.equal(validateCell(v, rule), RED.RIDE_INFO, v)
+  }
+  assert.equal(isValidRideInfo(''), false)
+  assert.match(cellReasonTexts({ reasons: [RED.RIDE_INFO] }, { header: '搭車資訊', rule })[0], /2027-01-15大車\/2027-01-15小車/)
+})
+
+// ── 有日期沒有時間 → 時間格標黃 ───────────────────────────────
+test('hasDateWithoutTime：出發／抵寺／離寺／護持的時間欄，日期有值時間空白才算', () => {
+  const t = { arrive_date: '2027-01-15', arrive_time: '', leave_date: '2027-01-15', leave_time: '17:00', depart_date: '', depart_time: '', serve_start_date: '2027-01-15', serve_start_time: '', serve_end_date: '', serve_end_time: '' }
+  assert.equal(hasDateWithoutTime('arrive_time', t), true)
+  assert.equal(hasDateWithoutTime('serve_start_time', t), true)
+  assert.equal(hasDateWithoutTime('leave_time', t), false)
+  assert.equal(hasDateWithoutTime('depart_time', t), false)
+  assert.equal(hasDateWithoutTime('arrive_date', t), false, '日期欄本身不標')
+  assert.equal(hasDateWithoutTime('meal', t), false)
+})
+test('預覽：預設時間空白 → 抵寺時／護持起時標黃，原因白話；日期欄不標', () => {
+  const cols = [
+    { header: '學員編號', rule: parseNoteRule('必填'), mapping: { kind: 'student', source: 'student_id' } },
+    { header: '抵寺日', rule: parseNoteRule('日期格式 YYYY-MM-DD'), mapping: { kind: 'calc', calc: 'arrive_date' } },
+    { header: '抵寺時', rule: parseNoteRule('時間格式 HH:MM'), mapping: { kind: 'calc', calc: 'arrive_time' } },
+    { header: '護持起時', rule: parseNoteRule(''), mapping: { kind: 'calc', calc: 'serve_start_time' } },
+    { header: '離寺時', rule: parseNoteRule(''), mapping: { kind: 'calc', calc: 'leave_time' } },
+    { header: '身分別1', rule: parseNoteRule(''), mapping: { kind: 'field', fieldKey: 'identity', optionMap: { 學員: '信眾', 義工: '義工' } } },
+  ]
+  const ts = { default: { arrive_date: '2027-01-15', arrive_time: '', leave_date: '2027-01-15', leave_time: '17:00' } }
+  const b = buildCtisRows({ event, columns: cols, registrations: [regs[3]], fields, timeSettings: ts })
+  const { rows } = validateCtisRows(b.columns, b.exportable)
+  const c = rows[0].cells
+  assert.equal(c[1].level, null)
+  assert.deepEqual([c[2].level, c[2].reasons], ['yellow', [YELLOW.NO_TIME]])
+  assert.equal(c[3].level, 'yellow')
+  assert.equal(c[4].level, null)
+  assert.equal(YELLOW.NO_TIME, '有日期沒有時間，請到② 活動時間設定填精舍車或其他人的預設時間')
+})
+test('② 活動時間設定：精舍車或其他人預設有空白 → 列出空白項目', () => {
+  const full = {
+    shuttle: { depart_date: '2027-01-15', depart_time: '05:00', arrive_date: '2027-01-15', arrive_time: '07:30', leave_date: '2027-01-15', leave_time: '18:00' },
+    default: { arrive_date: '2027-01-15', arrive_time: '08:00', leave_date: '2027-01-15', leave_time: '17:00' },
+  }
+  assert.deepEqual(missingTimeSettings(full), [])
+  const partial = { ...full, shuttle: { ...full.shuttle, depart_time: '' }, default: { ...full.default, leave_time: '' } }
+  assert.deepEqual(missingTimeSettings(partial), ['精舍車出發時間', '其他人離寺時間'])
+  assert.equal(missingTimeSettings({}).length, 10)
+  assert.match(MISSING_TIME_MSG, /② 活動時間設定/)
 })
 
 console.log(`\nCTIS 匯出第 3 批：${pass} 通過，${fail} 失敗`)

@@ -1,5 +1,5 @@
 // 職責：把 CTIS 模板「備註說明」那一列的文字，解析成檢查規則 rule。
-// rule = { required, allowed: string[], format: 'date'|'time'|'one'|'number'|'text', requiredIf: { header, value }|null }
+// rule = { required, allowed: string[], format: 'date'|'time'|'one'|'number'|'ride_info'|'text', requiredIf: { header, value }|null }
 // 說明文字格式不固定，這裡用關鍵字判斷；解析不出來的一律當「選填、文字」，不會亂擋。
 
 const COND_RE = /([^\s，,。；;：:（）()]+?)\s*(?:為|=|＝|是|填)\s*[「『"']?([^\s「」『』"'，,。；;時者]+)[」』"']?\s*(?:時|者|的話)\s*(?:為)?\s*(?:必填|需填寫|需填|必須填寫|必須填|要填)/
@@ -11,7 +11,11 @@ function emptyRule() {
   return { required: false, allowed: [], format: 'text', requiredIf: null }
 }
 
+// 搭車資訊的說明（例：可接受格式: 去程/回程、僅去:去/、僅回:/回）：專用格式，「去程/回程」不是選項
+const RIDE_INFO_RE = /去程\s*[\/／]\s*回程|僅去\s*[:：]?\s*去\s*[\/／]|僅回\s*[:：]?\s*[\/／]\s*回/
+
 function detectFormat(text) {
+  if (RIDE_INFO_RE.test(text)) return 'ride_info'
   if (/(?:需|請|只能|僅能|必須)?\s*(?:填|打|輸入)\s*[「"']?\s*1\b|填入?\s*[「"']?1[」"']?|^\s*1\s*$/.test(text)) return 'one'
   if (/HH\s*[:：]\s*MM|hh\s*[:：]\s*mm|時間格式|\d{1,2}\s*[:：]\s*\d{2}(?!\s*[\/-])/.test(text)) return 'time'
   if (/YYYY|yyyy|日期格式|\d{4}\s*[\/-]\s*\d{1,2}\s*[\/-]\s*\d{1,2}|年\s*[\/-]?\s*月\s*[\/-]?\s*日/.test(text)) return 'date'
@@ -52,6 +56,6 @@ export function parseNoteRule(note) {
   }
   rule.required = !rule.requiredIf && /(?<!非)(?<!不)必填|必須填寫|一定要填/.test(rest)
   rule.format = detectFormat(rest)
-  rule.allowed = rule.format === 'one' ? [] : detectAllowed(rest.replace(/必填|選填|非必填/g, ' '))
+  rule.allowed = rule.format === 'one' || rule.format === 'ride_info' ? [] : detectAllowed(rest.replace(/必填|選填|非必填/g, ' '))
   return rule
 }

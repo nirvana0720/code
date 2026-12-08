@@ -7,6 +7,8 @@ import FieldRow from '../../components/FieldRow'
 import { useAuth } from '../../lib/auth'
 import ArchivedEventsList from '../../components/events/ArchivedEventsList'
 import { isArchived } from '../../lib/eventRetention'
+import { normalizeDonorFlags, donorFlagClearedNote } from '../../lib/donors/donorPageMode'
+import DonorFlagCheckboxes from '../../components/events/DonorFlagCheckboxes'
 
 const STATUS_LABEL = { draft: '草稿', active: '進行中', closed: '已關閉' }
 const STATUS_COLOR = {
@@ -22,6 +24,7 @@ export default function EventsPage() {
   const [archivedEvents, setArchivedEvents] = useState([]) // 已封存活動（只在「已封存」分頁顯示）
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
+  const [donorFlagNote, setDonorFlagNote] = useState('') // 切換活動類型時自動取消勾選的提醒
   const [form, setForm] = useState({ name: '', date_start: '', date_end: '', location: '', status: 'active', event_type: 'mountain', is_dharma: false, has_donor_notify: false, multi_session: false, multi_day_transport: false, multi_slot_transport: false, show_on_activities: true })
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState('')
@@ -217,6 +220,8 @@ export default function EventsPage() {
   async function handleCreate(e) {
     e.preventDefault()
     setFormError('')
+    // 依活動類型清掉另一種功德主勾選
+    const donorFlags = normalizeDonorFlags({ event_type: form.event_type, is_dharma: form.is_dharma, has_donor_notify: form.has_donor_notify })
     setSaving(true)
 
     const { event, error } = await createEvent({
@@ -226,8 +231,8 @@ export default function EventsPage() {
       location: form.location,
       status: form.status,
       event_type: form.event_type,
-      is_dharma: form.is_dharma,
-      has_donor_notify: form.has_donor_notify,
+      is_dharma: donorFlags.is_dharma,
+      has_donor_notify: donorFlags.has_donor_notify,
       multi_session: form.multi_session,
       multi_day_transport: form.multi_day_transport,
       multi_slot_transport: form.multi_slot_transport,
@@ -249,6 +254,7 @@ export default function EventsPage() {
     }
 
     setShowForm(false)
+    setDonorFlagNote('')
     setForm({ name: '', date_start: '', date_end: '', location: '', status: 'draft', event_type: 'mountain', is_dharma: false, has_donor_notify: false, multi_session: false, multi_day_transport: false, multi_slot_transport: false, show_on_activities: true })
     navigate(`/admin/events/${event.event_id}`)
   }
@@ -382,7 +388,7 @@ export default function EventsPage() {
         location: tmpl.location,
         location_tag: tmpl.location_tag,
         event_type: tmpl.event_type,
-        is_dharma: tmpl.is_dharma,
+        is_dharma: normalizeDonorFlags({ event_type: tmpl.event_type, is_dharma: tmpl.is_dharma }).is_dharma,
         multi_session: tmpl.multi_session,
         multi_day_transport: tmpl.multi_day_transport || false,
         multi_slot_transport: tmpl.multi_slot_transport || false,
@@ -424,7 +430,7 @@ export default function EventsPage() {
         location: tmpl.location,
         location_tag: tmpl.location_tag,
         event_type: tmpl.event_type,
-        is_dharma: tmpl.is_dharma,
+        is_dharma: normalizeDonorFlags({ event_type: tmpl.event_type, is_dharma: tmpl.is_dharma }).is_dharma,
         multi_session: tmpl.multi_session,
         multi_day_transport: tmpl.multi_day_transport || false,
         multi_slot_transport: tmpl.multi_slot_transport || false,
@@ -523,7 +529,11 @@ export default function EventsPage() {
               <label className="block text-sm font-medium text-gray-600 mb-1">活動類型 *</label>
               <select
                 value={form.event_type}
-                onChange={e => setForm(f => ({ ...f, event_type: e.target.value }))}
+                onChange={e => {
+                  const v = e.target.value
+                  setDonorFlagNote(donorFlagClearedNote(form, normalizeDonorFlags({ ...form, event_type: v })))
+                  setForm(f => normalizeDonorFlags({ ...f, event_type: v }))
+                }}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
               >
                 <option value="mountain">外出活動（看板顯示交通資訊）</option>
@@ -542,29 +552,7 @@ export default function EventsPage() {
                 <option value="closed">已關閉</option>
               </select>
             </div>
-            <div className="sm:col-span-2">
-              <label className="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={form.is_dharma}
-                  onChange={e => setForm(f => ({ ...f, is_dharma: e.target.checked }))}
-                  className="w-4 h-4 accent-amber-600"
-                />
-                此為精舍法會活動（勾選後可設定法會報到時，出現功德主相關資訊）
-              </label>
-            </div>
-            <div className="sm:col-span-2">
-              <label className="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={form.has_donor_notify}
-                  onChange={e => setForm(f => ({ ...f, has_donor_notify: e.target.checked }))}
-                  className="w-4 h-4 accent-purple-600"
-                />
-                此活動含功德主通知
-                <span className="text-xs text-gray-500 ml-1">（回山等外出活動勾選，可在活動當天用 LINE 發送車次／合影波次／午齋桌次給功德主）</span>
-              </label>
-            </div>
+            <DonorFlagCheckboxes form={form} setForm={setForm} note={donorFlagNote} />
             <div className="sm:col-span-2">
               <label className="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none">
                 <input

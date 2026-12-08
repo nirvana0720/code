@@ -65,7 +65,7 @@ export function matchToStudents(rows, students, fields) {
         matchType  = 'guest'
       }
     } else if (sid && !byId.has(sid)) {
-      // 學員編號填了但找不到 → 標 ambiguous，預設訪客
+      // 學員編號填了但找不到 → 標 unknown_id（編號找不到），待使用者選擇改為訪客
       matchType  = 'unknown_id'
       candidates = []
     }

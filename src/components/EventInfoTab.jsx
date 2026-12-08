@@ -10,6 +10,8 @@ import AutoLockSetting from './AutoLockSetting'
 import EventArchiveSection from './events/EventArchiveSection'
 import CopyEventModal from './events/CopyEventModal'
 import EventTargetSetting from './EventTargetSetting'
+import DonorFlagCheckboxes from './events/DonorFlagCheckboxes'
+import { normalizeDonorFlags, donorFlagClearedNote } from '../lib/donors/donorPageMode'
 
 const UP_SLOT_CHOICES = ['上午', '中午', '下午']
 const DOWN_SLOT_CHOICES = ['上午', '中午', '下午', '晚上']
@@ -41,6 +43,7 @@ function SlotOptionsCheckboxes({ label, direction, form, setForm }) {
 }
 
 export default function EventInfoTab({ saving, handleSaveInfo, form, setForm, event, setEvent, id, locking, setLocking, setSaveMsg, deleting, handleDeleteEvent, registrations, volunteers, eventVolunteerIds, setEventVolunteerIds, sessions, setSessions, setSessionTab }) {
+  const [donorFlagNote, setDonorFlagNote] = useState('') // 切換活動類型時自動取消勾選的提醒
   const { isAdmin } = useAuth()
   const [copyOpen, setCopyOpen] = useState(false)
   return (
@@ -109,7 +112,11 @@ export default function EventInfoTab({ saving, handleSaveInfo, form, setForm, ev
         <div>
           <label className="block text-sm font-medium text-gray-600 mb-1">活動類型 *</label>
           <select value={form.event_type ?? 'mountain'}
-            onChange={e => setForm(f => ({ ...f, event_type: e.target.value }))}
+            onChange={e => {
+              const v = e.target.value
+              setDonorFlagNote(donorFlagClearedNote(form, normalizeDonorFlags({ ...form, event_type: v })))
+              setForm(f => normalizeDonorFlags({ ...f, event_type: v }))
+            }}
             className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
           >
             <option value="mountain">外出活動（看板顯示交通資訊）</option>
@@ -127,29 +134,7 @@ export default function EventInfoTab({ saving, handleSaveInfo, form, setForm, ev
             <option value="closed">已關閉</option>
           </select>
         </div>
-        <div className="sm:col-span-2">
-          <label className="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={!!form.is_dharma}
-              onChange={e => setForm(f => ({ ...f, is_dharma: e.target.checked }))}
-              className="w-4 h-4 accent-amber-600"
-            />
-            此為精舍法會活動（勾選後可設定法會報到時，出現功德主相關資訊）
-          </label>
-        </div>
-        <div className="sm:col-span-2">
-          <label className="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={!!form.has_donor_notify}
-              onChange={e => setForm(f => ({ ...f, has_donor_notify: e.target.checked }))}
-              className="w-4 h-4 accent-purple-600"
-            />
-            此活動含功德主通知
-            <span className="text-xs text-gray-500 ml-1">（回山等外出活動勾選，可在活動當天用 LINE 發送車次／合影波次／午齋桌次給功德主）</span>
-          </label>
-        </div>
+        <DonorFlagCheckboxes form={form} setForm={setForm} note={donorFlagNote} />
         {/* 多場次報名 — 精舍活動即可啟用，不須限定法會 */}
         {form.event_type === 'temple' && (
           <div className="sm:col-span-2">

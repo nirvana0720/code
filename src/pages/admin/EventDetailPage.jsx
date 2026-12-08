@@ -3,6 +3,7 @@ import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import AdminLayout from '../../components/AdminLayout'
 import FieldRow from '../../components/FieldRow'
 import { useAuth } from '../../lib/auth'
+import { getDonorPageMode, normalizeDonorFlags } from '../../lib/donors/donorPageMode'
 import {
   getAllEvents,
   updateEvent,
@@ -418,6 +419,8 @@ export default function EventDetailPage() {
     }
     const targetFields = parseTargetFields(form)
     if (targetFields.error) { window.alert(targetFields.error); return }
+    // 依活動類型清掉另一種功德主勾選（精舍活動不含功德主通知；外出活動不是精舍法會）
+    const donorFlags = normalizeDonorFlags({ event_type: form.event_type, is_dharma: form.is_dharma, has_donor_notify: form.has_donor_notify })
     setSaving(true)
     const [infoRes, volunteerRes] = await Promise.all([
       updateEvent(id, {
@@ -427,8 +430,8 @@ export default function EventDetailPage() {
         location: form.location,
         status: form.status,
         event_type: form.event_type,
-        is_dharma: form.is_dharma,
-        has_donor_notify: form.has_donor_notify,
+        is_dharma: donorFlags.is_dharma,
+        has_donor_notify: donorFlags.has_donor_notify,
         multi_session: form.multi_session,
         multi_day_transport: form.multi_day_transport,
         multi_slot_transport: form.multi_slot_transport,
@@ -719,9 +722,9 @@ export default function EventDetailPage() {
       <div className="flex items-center justify-between mb-5 gap-3">
         <h2 className="text-xl font-bold text-gray-800 min-w-0 truncate">{event.name}</h2>
         <div className="flex items-center gap-2 shrink-0">
-          {((event?.event_type === 'temple' && event?.is_dharma) || event?.has_donor_notify) && isAdmin && (
+          {getDonorPageMode(event) && isAdmin && (
             <Link
-              to={`/admin/events/${id}/donors`}
+              to={`/admin/events/${id}/${getDonorPageMode(event) === 'mountain' ? 'mountain-donors' : 'donors'}`}
               className="bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
             >
               🪷 功德主管理

@@ -67,12 +67,13 @@ export default function useDonorImport({
       const wb    = XLSX.read(buffer, { type: 'array' })
       const sheet = wb.Sheets[wb.SheetNames[0]]
       const raw   = XLSX.utils.sheet_to_json(sheet, { defval: '' })
-      if (raw.length === 0) { setParseError('檔案是空的，請確認格式正確'); return }
+      if (raw.length === 0) { setParseError('檔案是空的，請確認格式正確'); e.target.value = ''; return }
 
       const colAliases = buildColAliases(fields)
       const rows = raw.map(r => mapRow(r, colAliases)).filter(r => r.name) // 必須有姓名
       if (rows.length === 0) {
         setParseError('找不到有效資料，請確認有「姓名」欄位（學員編號可空白）')
+        e.target.value = ''
         return
       }
 

@@ -1,7 +1,7 @@
-// 發送功德主通知視窗（勾選已綁定 LINE 的功德主後發送）
+// 發送功德主通知視窗（勾選已綁定 LINE 的功德主後發送；previewText 有傳時在名單上方顯示訊息預覽）
 
 // ── 發送功德主通知 modal（法會前先發一次，全發＋可勾掉不想發的人）──
-export default function SendNotifyModal({ loading, candidates, checked, onToggle, sending, sendResult, onClose, onConfirm }) {
+export default function SendNotifyModal({ loading, candidates, checked, onToggle, sending, sendResult, onClose, onConfirm, previewText }) {
   const checkedCount = candidates.filter(c => checked.has(c.donor_id)).length
 
   return (
@@ -21,6 +21,16 @@ export default function SendNotifyModal({ loading, candidates, checked, onToggle
                 <p className="text-center text-gray-400 py-8 text-sm">目前沒有已綁定 LINE 的功德主，無法發送</p>
               ) : (
                 <>
+                  {previewText !== undefined && (
+                    <div className="mb-3">
+                      <p className="text-xs font-semibold text-gray-600 mb-1">訊息預覽（以第一位勾選者為例）</p>
+                      {checkedCount > 0 && previewText ? (
+                        <div className="text-sm text-gray-800 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 whitespace-pre-wrap max-h-56 overflow-y-auto">{previewText}</div>
+                      ) : (
+                        <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">請至少勾選一位</p>
+                      )}
+                    </div>
+                  )}
                   <p className="text-xs text-gray-500 mb-2">已勾選 {checkedCount} / {candidates.length} 位（僅列出已綁定 LINE 的功德主）</p>
                   <ul className="space-y-1">
                     {candidates.map(c => (

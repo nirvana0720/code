@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, Navigate } from 'react-router-dom'
 import AdminLayout from '../../components/AdminLayout'
 import {
   getAllEvents,
@@ -9,33 +9,25 @@ import {
   listEventDonorFields,
   saveEventDonorFields,
   updateEvent,
-  listEventDonorsForDayOf,
 } from '../../lib/supabase'
-import { buildDonorMessage, sendDonorNotifications } from '../../lib/donorNotify'
 import { TEMPLE_DEFAULT_DONOR_FIELDS } from '../../config/donorFields'
 import { downloadTemplate } from '../../lib/donors/donorImportLogic'
 import ImportPreviewModal from '../../components/donors/ImportPreviewModal'
 import NameConflictModal from '../../components/donors/NameConflictModal'
 import DonorFormModal from '../../components/donors/DonorFormModal'
-import SendNotifyModal from '../../components/donors/SendNotifyModal'
 import DonorFieldSettings from '../../components/donors/DonorFieldSettings'
 import DonorListTable from '../../components/donors/DonorListTable'
 import useDonorImport from '../../components/donors/useDonorImport'
+import useDonorFieldDrafts from '../../components/donors/useDonorFieldDrafts'
+import { getDonorPageMode } from '../../lib/donors/donorPageMode'
 
 // ── 主頁面 ──────────────────────────────────────────────────
 export default function DonorManagePage() {
   const { id } = useParams()
   const [eventName, setEventName] = useState('')
-  const [eventInfo, setEventInfo] = useState(null) // 完整活動資料（判斷 has_donor_notify、組訊息用日期）
+  const [eventInfo, setEventInfo] = useState(null) // 完整活動資料（判斷是否為回山活動、要導向回山頁）
   const [ticketCopies, setTicketCopies] = useState(1) // 出單機預設列印份數
 
-  // 發送功德主通知（法會前先發一次；has_donor_notify 活動才顯示）
-  const [sendModalOpen, setSendModalOpen] = useState(false)
-  const [sendLoading, setSendLoading] = useState(false)
-  const [sendCandidates, setSendCandidates] = useState([]) // 已綁定 LINE 的功德主
-  const [sendChecked, setSendChecked] = useState(new Set())
-  const [sending, setSending] = useState(false)
-  const [sendResult, setSendResult] = useState(null)
   const [donors, setDonors]       = useState([])
   const [students, setStudents]   = useState([])
   const [fields, setFields]       = useState([]) // event_donor_fields（有序）
@@ -48,7 +40,7 @@ export default function DonorManagePage() {
   const [editingDonor, setEditingDonor] = useState(null)
 
   // 欄位設定
-  const [fieldDrafts, setFieldDrafts] = useState([]) // 編輯中的草稿
+  const { cleanedDrafts, resetDrafts, draftProps } = useDonorFieldDrafts() // 編輯中的草稿
   const [savingFields, setSavingFields] = useState(false)
 
   // 載入
@@ -67,6 +59,9 @@ export default function DonorManagePage() {
     setEventInfo(ev || null)
     setTicketCopies(ev?.donor_ticket_default_copies ?? 1)
 
+    // 回山活動會被導到回山頁，不要在這裡替它補建精舍法會的預設欄位
+    if (getDonorPageMode(ev) === 'mountain') { setLoading(false); return }
+
     let currentFields = fieldsRes.fields || []
     // 該活動從沒設定過欄位 → 自動補建 5 個預設欄位，確保任何法會第一次打開都有東西可用
     if (currentFields.length === 0) {
@@ -75,9 +70,9 @@ export default function DonorManagePage() {
       currentFields = refetched.fields || []
     }
     setFields(currentFields)
-    setFieldDrafts(currentFields.map(f => ({ field_key: f.field_key, field_label: f.field_label })))
+    resetDrafts(currentFields)
     setLoading(false)
-  }, [id])
+  }, [id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { load() }, [load])
 
@@ -91,38 +86,8 @@ export default function DonorManagePage() {
   const imp = useDonorImport({ eventId: id, fields, students, onImported: load, onMessage: flash })
 
   // ── 欄位設定 ────────────────────────────────────────────────
-  function updateFieldDraftLabel(i, label) {
-    setFieldDrafts(ds => ds.map((d, idx) => idx === i
-      ? { ...d, field_label: label }
-      : d
-    ))
-  }
-  // 比照 FieldRow.jsx：離開輸入框時才把顯示名稱定案為程式識別碼（只在還沒定過 key 時）
-  function blurFieldDraftLabel(i, label) {
-    setFieldDrafts(ds => ds.map((d, idx) => (idx === i && !d.field_key)
-      ? { ...d, field_key: label }
-      : d
-    ))
-  }
-  function addFieldDraft() {
-    setFieldDrafts(ds => [...ds, { field_key: '', field_label: '' }])
-  }
-  function removeFieldDraft(i) {
-    setFieldDrafts(ds => ds.filter((_, idx) => idx !== i))
-  }
-  function moveFieldDraft(i, dir) {
-    setFieldDrafts(ds => {
-      const j = i + dir
-      if (j < 0 || j >= ds.length) return ds
-      const next = [...ds]
-      ;[next[i], next[j]] = [next[j], next[i]]
-      return next
-    })
-  }
   async function handleSaveFields() {
-    const cleaned = fieldDrafts
-      .map(d => ({ field_key: (d.field_key || d.field_label).trim(), field_label: d.field_label.trim() }))
-      .filter(d => d.field_label)
+    const cleaned = cleanedDrafts()
     if (cleaned.length === 0) { flash('❌ 至少需要一個欄位'); return }
     setSavingFields(true)
     const { success, error } = await saveEventDonorFields(id, cleaned)
@@ -150,54 +115,6 @@ export default function DonorManagePage() {
     flash('✅ 已刪除')
   }
 
-  // ── 發送功德主通知（法會前先發一次）────────────────────────
-  async function openSendModal() {
-    setSendModalOpen(true)
-    setSendResult(null)
-    setSendLoading(true)
-    const { donors: d } = await listEventDonorsForDayOf(id)
-    const eligible = (d || []).filter(x => x.lineBound)
-    setSendCandidates(eligible)
-    setSendChecked(new Set(eligible.map(x => x.donor_id)))
-    setSendLoading(false)
-  }
-  function toggleSendChecked(donorId) {
-    setSendChecked(prev => {
-      const next = new Set(prev)
-      if (next.has(donorId)) next.delete(donorId)
-      else next.add(donorId)
-      return next
-    })
-  }
-  async function handleSendNotifications() {
-    setSending(true)
-    const eName = eventInfo?.name || ''
-    const dateLabel = eventInfo?.date_start
-      ? (eventInfo.date_end && eventInfo.date_end !== eventInfo.date_start
-          ? `${eventInfo.date_start} ～ ${eventInfo.date_end}`
-          : eventInfo.date_start)
-      : ''
-    const items = sendCandidates
-      .filter(d => sendChecked.has(d.donor_id))
-      .map(d => ({
-        donor_id: d.donor_id,
-        student_id: d.student_id,
-        name: d.name,
-        message_text: buildDonorMessage({
-          eventName: eName,
-          eventDateLabel: dateLabel,
-          donorName: d.name,
-          carName: d.carName,
-          photoWave: d.answers?.photo_wave,
-          lunchTable: undefined,
-          note: d.answers?.donor_note,
-        }),
-      }))
-    const res = await sendDonorNotifications({ eventId: id, items })
-    setSending(false)
-    setSendResult(res)
-  }
-
   // ── students option（給單筆新增的下拉用）─────────────────────
   const studentOptions = useMemo(() => students.map(s => ({
     value: s.student_id,
@@ -206,6 +123,11 @@ export default function DonorManagePage() {
       ? '・' + s.student_classes.map(c => c.class_name + (c.group_name ? ' ' + c.group_name : '')).join('／')
       : ''),
   })), [students])
+
+  // 舊書籤保護：回山活動（勾功德主通知）一律導到回山專用頁
+  if (getDonorPageMode(eventInfo) === 'mountain') {
+    return <Navigate to={`/admin/events/${id}/mountain-donors`} replace />
+  }
 
   return (
     <AdminLayout>
@@ -222,14 +144,6 @@ export default function DonorManagePage() {
       <div className="flex items-center justify-between mb-5 gap-3">
         <h2 className="text-xl font-bold text-gray-800">🪷 功德主管理</h2>
         <div className="flex items-center gap-3 shrink-0">
-          {eventInfo?.has_donor_notify && (
-            <button
-              onClick={openSendModal}
-              className="bg-orange-600 hover:bg-orange-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
-            >
-              📨 發送功德主通知
-            </button>
-          )}
           <Link
             to={`/admin/events/${id}`}
             className="text-sm text-gray-500 hover:text-purple-700"
@@ -244,12 +158,7 @@ export default function DonorManagePage() {
 
       {/* 欄位設定摺疊區塊 */}
       <DonorFieldSettings
-        fieldDrafts={fieldDrafts}
-        onLabelChange={updateFieldDraftLabel}
-        onLabelBlur={blurFieldDraftLabel}
-        onAdd={addFieldDraft}
-        onRemove={removeFieldDraft}
-        onMove={moveFieldDraft}
+        {...draftProps}
         onSave={handleSaveFields}
         saving={savingFields}
         ticketCopies={ticketCopies}
@@ -311,20 +220,6 @@ export default function DonorManagePage() {
 
       {/* 匯入撞名處理 modal */}
       {imp.nameConflicts && <NameConflictModal {...imp.conflictModalProps} />}
-
-      {/* 發送功德主通知 modal */}
-      {sendModalOpen && (
-        <SendNotifyModal
-          loading={sendLoading}
-          candidates={sendCandidates}
-          checked={sendChecked}
-          onToggle={toggleSendChecked}
-          sending={sending}
-          sendResult={sendResult}
-          onClose={() => setSendModalOpen(false)}
-          onConfirm={handleSendNotifications}
-        />
-      )}
 
       {/* 單筆新增 / 編輯 modal */}
       {formOpen && (

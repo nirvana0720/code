@@ -13,6 +13,7 @@ import CameraScanner from '../../components/CameraScanner'
 import { printDonorTicket } from '../../lib/printAgent'
 import { isBlockedByApproval } from '../../lib/approvalApi'
 import { normalizeScanInput } from '../../lib/studentIdHelpers'
+import { getDonorPageMode } from '../../lib/donors/donorPageMode'
 
 const IDLE_SECONDS = 5 // 成功/失敗畫面停留秒數
 
@@ -124,6 +125,8 @@ export default function CheckinPage() {
   const countdownRef = useRef(null)
 
   const isMulti = !!event?.multi_session
+  // 只有精舍法會才查功德主（紫色卡片＋出單）；回山等其他活動一律不查
+  const donorCheckinOn = getDonorPageMode(event) === 'temple'
   const currentSession = useMemo(
     () => sessions.find(s => s.session_id === currentSessionId) || null,
     [sessions, currentSessionId]
@@ -190,9 +193,10 @@ export default function CheckinPage() {
   useEffect(() => { loadAllRegs() }, [loadAllRegs])
 
   const loadAllDonors = useCallback(async () => {
+    if (!donorCheckinOn) { setAllDonors([]); return }
     const { donors } = await listEventDonors(id)
     setAllDonors(donors || [])
-  }, [id])
+  }, [id, donorCheckinOn])
   useEffect(() => { loadAllDonors() }, [loadAllDonors])
   // 每次打開手動搜尋都重抓，確保看到最新名單
   useEffect(() => { if (manualOpen) { loadAllRegs(); loadAllDonors() } }, [manualOpen]) // eslint-disable-line
@@ -341,9 +345,17 @@ export default function CheckinPage() {
     }, 1000)
   }
 
+  // 查功德主：非精舍法會（donorCheckinOn=false）直接當作沒有，printDonorTicket 收到 null 會自己跳過
+  async function lookupDonor(studentId, guestName, isGuest) {
+    if (!donorCheckinOn) return { donor: null, candidates: [] }
+    return isGuest
+      ? getDonorForGuestRegistration(id, guestName)
+      : getDonorForRegistration(id, studentId, null)
+  }
+
   // 現場補報名（自由刷卡／紅卡按鈕）完成後：查功德主、有就出單
   async function donorTicketAfterWalkin(studentId, name) {
-    const { donor: d, candidates } = await getDonorForRegistration(id, studentId, null)
+    const { donor: d, candidates } = await lookupDonor(studentId, null, false)
     applyDonorLookup(d, candidates, name)
     printDonorTicket({ name, donor: d, donorFields, eventName: event?.name, copies: printCopies })
   }
@@ -425,9 +437,8 @@ export default function CheckinPage() {
       const ticketName = res.isGuest
         ? ((res.registration.answers?.guest_name || '').trim() || '訪客')
         : res.name
-      const { donor: donorRec, candidates: donorCandidates } = res.isGuest
-        ? await getDonorForGuestRegistration(id, res.registration.answers?.guest_name)
-        : await getDonorForRegistration(id, res.registration.student_id, null)
+      const { donor: donorRec, candidates: donorCandidates } =
+        await lookupDonor(res.registration.student_id, res.registration.answers?.guest_name, res.isGuest)
       applyDonorLookup(donorRec, donorCandidates, ticketName)
 
       if (res.state === 'already') {
@@ -544,9 +555,8 @@ export default function CheckinPage() {
     const ticketName = isGuest
       ? ((registration.answers?.guest_name || '').trim() || '訪客')
       : name
-    const { donor: donorRec, candidates: donorCandidates } = isGuest
-      ? await getDonorForGuestRegistration(id, registration.answers?.guest_name)
-      : await getDonorForRegistration(id, registration.student_id, null)
+    const { donor: donorRec, candidates: donorCandidates } =
+      await lookupDonor(registration.student_id, registration.answers?.guest_name, isGuest)
     applyDonorLookup(donorRec, donorCandidates, ticketName)
 
     if (registration.checked_in_at) {

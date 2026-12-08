@@ -818,18 +818,23 @@ export default function CheckinPage() {
             原本這裡是可輸入的數字框，游標停在框內時，掃描機刷卡送出的學員編號會一起被打進框裡，
             份數被夾到上限 10，之後每張都印 10 份（10/3 預演實際發生）。
             份數改到後台「功德主管理」的預設出單份數設定，報到頁打開時讀取。 */}
-        <span className="text-xs text-gray-500">
-          出單份數：<strong className="text-gray-700">{printCopies}</strong> 份
-        </span>
-        <label className="flex items-center gap-1 text-xs text-gray-500">
-          <input
-            type="checkbox"
-            checked={showDonorDetail}
-            onChange={e => setShowDonorDetail(e.target.checked)}
-            className="rounded border-gray-300 focus:ring-amber-300"
-          />
-          功德主明細
-        </label>
+        {/* 只有精舍法會才出單、才有功德主卡片；回山等其他活動不顯示這兩項（2026-12-08） */}
+        {donorCheckinOn && (
+          <>
+          <span className="text-xs text-gray-500">
+            出單份數：<strong className="text-gray-700">{printCopies}</strong> 份
+          </span>
+          <label className="flex items-center gap-1 text-xs text-gray-500">
+            <input
+              type="checkbox"
+              checked={showDonorDetail}
+              onChange={e => setShowDonorDetail(e.target.checked)}
+              className="rounded border-gray-300 focus:ring-amber-300"
+            />
+            功德主明細
+          </label>
+          </>
+        )}
         <span className="ml-auto text-sm text-gray-500 flex items-center gap-2 flex-wrap justify-end">
           <span className="flex items-center gap-1">
             {isMulti && currentSessionId ? '本場次 ' : ''}已報到

@@ -59,3 +59,17 @@ export function parseNoteRule(note) {
   rule.allowed = rule.format === 'one' || rule.format === 'ride_info' ? [] : detectAllowed(rest.replace(/必填|選填|非必填/g, ' '))
   return rule
 }
+
+/**
+ * 每一欄用說明文字重新算檢查規則（解析規則修正後，舊活動存的 rule 也跟著更新；不改資料庫）
+ * note 沒有（空白）時保留原本的 rule；不改到傳入的物件
+ * @param {Array<{header:string, note?:string, rule?:object}>} columns
+ */
+export function refreshColumnRules(columns) {
+  if (!Array.isArray(columns)) return columns
+  return columns.map(c => {
+    if (!c || typeof c !== 'object') return c
+    const note = String(c.note ?? '').trim()
+    return note ? { ...c, rule: parseNoteRule(c.note) } : c
+  })
+}

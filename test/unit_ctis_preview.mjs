@@ -13,10 +13,11 @@ import {
 } from '../src/lib/ctis/ctisSuggest.js'
 import { buildCtisRows, overrideKey, overrideAction, YELLOW } from '../src/lib/ctis/ctisBuildRows.js'
 import { validateCtisRows, validateCell, isValidRideInfo, RED } from '../src/lib/ctis/ctisValidate.js'
-import { parseNoteRule } from '../src/lib/ctis/ctisNoteRule.js'
+import { parseNoteRule, refreshColumnRules } from '../src/lib/ctis/ctisNoteRule.js'
 import { withDefaultTimeSettings, missingTimeSettings, hasDateWithoutTime, MISSING_TIME_MSG } from '../src/lib/ctis/ctisTimes.js'
 import { DEFAULT_MEAL_TIMES, defaultTimeSettings } from '../src/config/ctisRules.js'
 import { toTemplateCtisColumns } from '../src/lib/templateFromEvent.js'
+import { buildCopiedCtisSettings } from '../src/lib/eventCopyHelpers.js'
 
 let pass = 0, fail = 0
 function test(name, fn) {
@@ -268,6 +269,38 @@ test('② 活動時間設定：精舍車或其他人預設有空白 → 列出�
   assert.deepEqual(missingTimeSettings(partial), ['精舍車出發時間', '其他人離寺時間'])
   assert.equal(missingTimeSettings({}).length, 10)
   assert.match(MISSING_TIME_MSG, /② 活動時間設定/)
+})
+
+// ── 舊活動存的檢查規則重新解析 ───────────────────────────────
+const OLD_RIDE_COL = {
+  header: '搭車資訊', note: RIDE_INFO_NOTE,
+  rule: { required: false, allowed: ['去程', '回程'], format: 'text', requiredIf: null },
+  mapping: { kind: 'calc', calc: 'ride_info' },
+}
+test('舊規則 allowed 去程／回程：沒重新解析會標紅，重新解析後「2026-12-12大車/2026-12-12大車」不標紅', () => {
+  const v = '2026-12-12大車/2026-12-12大車'
+  assert.equal(validateCell(v, OLD_RIDE_COL.rule), RED.ALLOWED, '確認舊規則真的會標紅')
+  const [fresh] = refreshColumnRules([OLD_RIDE_COL])
+  assert.equal(fresh.rule.format, 'ride_info')
+  assert.deepEqual(fresh.rule.allowed, [])
+  assert.equal(validateCell(v, fresh.rule), null)
+  assert.deepEqual(fresh.mapping, OLD_RIDE_COL.mapping, '其他內容不動')
+  assert.deepEqual(OLD_RIDE_COL.rule.allowed, ['去程', '回程'], '不改到傳入的物件')
+  const { rows } = validateCtisRows([{ ...fresh, norm: '搭車資訊' }], [{ cells: [{ value: v, flags: [] }] }])
+  assert.equal(rows[0].cells[0].level, null)
+})
+test('重新解析：沒有說明的欄保留原 rule；不是陣列原樣回傳', () => {
+  const keep = { header: 'X', note: '', rule: { required: true, allowed: [], format: 'text', requiredIf: null } }
+  const noNote = { header: 'Y', rule: { required: false, allowed: ['甲', '乙'], format: 'text', requiredIf: null } }
+  const out = refreshColumnRules([keep, noNote])
+  assert.equal(out[0], keep)
+  assert.equal(out[1], noNote)
+  assert.equal(refreshColumnRules(null), null)
+})
+test('複製新年度：CTIS 欄位的檢查規則也重新解析', () => {
+  const row = buildCopiedCtisSettings({ columns: [OLD_RIDE_COL], time_settings: {} }, 'new-id', 365)
+  assert.equal(row.columns[0].rule.format, 'ride_info')
+  assert.deepEqual(row.columns[0].rule.allowed, [])
 })
 
 console.log(`\nCTIS 匯出第 3 批：${pass} 通過，${fail} 失敗`)

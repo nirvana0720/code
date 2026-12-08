@@ -5,6 +5,7 @@ import { supabase, chunk } from './client'
 import { setApprovalStatus } from '../approvalApi'
 import { normalizeHeader } from '../ctis/ctisHeader'
 import { withDefaultTimeSettings } from '../ctis/ctisTimes'
+import { refreshColumnRules } from '../ctis/ctisNoteRule'
 import { CTIS_ID_HEADER } from '../../config/ctisRules'
 
 const BATCH = 200
@@ -21,13 +22,16 @@ function emptySettings(eventId) {
   }
 }
 
-/** 讀本活動的 CTIS 匯出設定；沒有就回空設定 */
+/** 讀本活動的 CTIS 匯出設定；沒有就回空設定。每欄的檢查規則用說明文字重新算（舊活動也套用最新的解析規則） */
 export async function getCtisSettings(eventId) {
   const { data, error } = await supabase
     .from('event_ctis_settings').select('*').eq('event_id', eventId).maybeSingle()
   if (error) return { settings: emptySettings(eventId), error: friendly(error, '讀取 CTIS 匯出設定失敗，請重新整理再試一次。') }
   if (!data) return { settings: emptySettings(eventId), error: null }
-  return { settings: { ...data, time_settings: withDefaultTimeSettings(data.time_settings) }, error: null }
+  return {
+    settings: { ...data, columns: refreshColumnRules(data.columns || []), time_settings: withDefaultTimeSettings(data.time_settings) },
+    error: null,
+  }
 }
 
 /** 存設定（upsert），同時把每欄的對應寫進全系統記憶 */
@@ -258,7 +262,7 @@ export async function applyTemplateCtisColumns(eventId, ctisColumns) {
   if (existing) return { applied: false, error: null }
   const { error } = await supabase.from('event_ctis_settings').insert({
     event_id: eventId,
-    columns: ctisColumns,
+    columns: refreshColumnRules(ctisColumns),
     time_settings: {},
     include_rejected: false,
     updated_at: new Date().toISOString(),

@@ -223,7 +223,14 @@ WITH checks(seq, migration_file, note, ok) AS (
    AND to_regprocedure('admin_regenerate_dashboard_share_link()') IS NOT NULL
    AND to_regprocedure('public_dashboard_list(text)') IS NOT NULL
    AND to_regprocedure('public_dashboard_event(text,uuid)') IS NOT NULL
-   AND to_regprocedure('kiosk_get_leader_overview(text)') IS NOT NULL)
+   AND to_regprocedure('kiosk_get_leader_overview(text)') IS NOT NULL),
+
+  (97, 'add_ctis_export.sql',
+   'event_ctis_settings／ctis_column_memory／ctis_cell_overrides 表、students.ctis_student_id 欄位存在（CTIS 批次匯入 Excel 匯出 第 1 批，2026-12-08）',
+   to_regclass('public.event_ctis_settings') IS NOT NULL
+   AND to_regclass('public.ctis_column_memory') IS NOT NULL
+   AND to_regclass('public.ctis_cell_overrides') IS NOT NULL
+   AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='students' AND column_name='ctis_student_id'))
 )
 SELECT
   seq AS "順序",

@@ -19,14 +19,14 @@ export default function SaveAsTemplateButton({ eventId, eventName, multiSession,
     // 畫面上的欄位還沒按「儲存欄位」→ 先問要不要儲存
     const { fields: saved, error: getErr } = await getEventFields(eventId)
     if (!getErr && fieldsDiffer(fields, saved)) {
-      if (window.confirm('欄位還沒儲存，要先儲存嗎？\n\n（按「取消」也可以繼續，範本會存目前畫面上的欄位）')) {
+      if (window.confirm('報名題目還沒儲存，要先儲存嗎？\n\n（按「取消」也可以繼續，範本會存目前畫面上的題目）')) {
         const { success, error: saveErr } = await saveEventFields(eventId, fields)
         if (!success) {
           setBusy(false)
-          setSaveMsg?.(`❌ 欄位儲存失敗：${saveErr}`)
+          setSaveMsg?.(`❌ 題目儲存失敗：${saveErr}`)
           return
         }
-        setSaveMsg?.('✅ 欄位已儲存')
+        setSaveMsg?.('✅ 題目已儲存')
         setTimeout(() => setSaveMsg?.(''), 3000)
       }
     }

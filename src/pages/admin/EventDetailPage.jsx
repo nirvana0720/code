@@ -487,7 +487,7 @@ export default function EventDetailPage() {
     setSaving(true)
     const { success, error } = await saveEventFields(id, fields)
     setSaving(false)
-    const msg = success ? '✅ 欄位已儲存' : `❌ 儲存失敗：${error}`
+    const msg = success ? '✅ 題目已儲存' : `❌ 儲存失敗：${error}`
     setSaveMsg(msg)
     if (success) setTimeout(() => setSaveMsg(''), 3000)
   }

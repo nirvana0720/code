@@ -4,6 +4,7 @@ import AdminLayout from '../../components/AdminLayout'
 import { supabase, getAllEvents, createEvent, getMyEvents, saveEventFields, saveEventSessionFields, getRecurringTemplates, createRecurringTemplate, updateRecurringTemplate, deleteRecurringTemplate, createEventFromTemplate, getExistingTemplateDates, getVolunteers, syncAttendDatesField, syncTimeSlotFields } from '../../lib/supabase'
 import { DEFAULT_TEMPLATES } from '../../lib/defaultEventTemplates'
 import FieldRow from '../../components/FieldRow'
+import { useFieldListEditor } from '../../components/fields/useFieldListEditor'
 import { useAuth } from '../../lib/auth'
 import ArchivedEventsList from '../../components/events/ArchivedEventsList'
 import { isArchived } from '../../lib/eventRetention'
@@ -55,6 +56,19 @@ export default function EventsPage() {
   const [editingTemplate, setEditingTemplate] = useState(null)
   const TMPL_DEFAULT = { name: '', prepend_date: true, frequency: 'weekly', day_of_week: 6, day_of_month: 1, location: '', location_tag: 'puyi', event_type: 'temple', walkin_mode: false, kiosk_open: true, offline_registration: false, show_on_activities: false, auto_create: false, fields: [], volunteer_ids: [] }
   const [templateForm, setTemplateForm] = useState(TMPL_DEFAULT)
+  // 定期活動範本的「預設報名題目」：一次展開一題、新增自動展開、拖曳排序（見 useFieldListEditor）
+  const tmplFieldList = useFieldListEditor(
+    templateForm.fields || [],
+    updater => setTemplateForm(f => ({
+      ...f,
+      fields: typeof updater === 'function' ? updater(f.fields || []) : updater,
+    })),
+    () => ({
+      field_key: '', field_label: '', field_type: 'radio',
+      options: [], show_if: null, required: true,
+      dashboard_role: null, option_meta: null,
+    }),
+  )
   const [savingTemplate, setSavingTemplate] = useState(false)
   const [deletingTemplate, setDeletingTemplate] = useState(null)
   // 區間手動產生
@@ -108,11 +122,13 @@ export default function EventsPage() {
   function openNewTemplate() {
     setEditingTemplate(null)
     setTemplateForm(TMPL_DEFAULT)
+    tmplFieldList.collapseAll()
     setShowTemplateModal(true)
   }
   function openEditTemplate(tmpl) {
     setEditingTemplate(tmpl)
     setTemplateForm({ ...TMPL_DEFAULT, ...tmpl })
+    tmplFieldList.collapseAll()
     setShowTemplateModal(true)
   }
   async function handleSaveTemplate(e) {
@@ -1270,28 +1286,14 @@ export default function EventsPage() {
                       key={i}
                       field={field}
                       allFields={templateForm.fields}
-                      onChange={updated => setTemplateForm(f => ({
-                        ...f,
-                        fields: f.fields.map((x, j) => j === i ? updated : x)
-                      }))}
-                      onRemove={() => setTemplateForm(f => ({
-                        ...f,
-                        fields: f.fields.filter((_, j) => j !== i)
-                      }))}
+                      {...tmplFieldList.rowProps(i)}
                     />
                   ))}
                   <button
                     type="button"
-                    onClick={() => setTemplateForm(f => ({
-                      ...f,
-                      fields: [...(f.fields || []), {
-                        field_key: '', field_label: '', field_type: 'radio',
-                        options: [], show_if: null, required: true,
-                        dashboard_role: null, option_meta: null,
-                      }]
-                    }))}
+                    onClick={tmplFieldList.addField}
                     className="text-sm text-teal-600 hover:text-teal-800 font-medium px-2 py-1 border border-dashed border-teal-300 rounded-lg w-full transition-colors">
-                    ＋ 新增欄位
+                    ＋ 新增一題
                   </button>
                 </div>
               </details>

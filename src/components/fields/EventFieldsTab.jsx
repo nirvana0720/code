@@ -91,7 +91,7 @@ export default function EventFieldsTab({
       {event?.multi_session && (
         <div className="bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 text-sm text-amber-800">
           ⚠️ 此活動已啟用「多場次報名」，前台刷卡時會<strong>直接進入場次選擇</strong>，不會顯示這裡的報名題目。<br />
-          請改在「活動設定」→「場次設定」→「場次共用子欄位」設定午齋、停車等子問題。
+          請改在「活動設定」→「④ 法會與功德主」→「場次子題目」設定午齋、停車等子問題。
         </div>
       )}
       {showPreview ? (

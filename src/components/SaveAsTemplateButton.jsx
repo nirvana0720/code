@@ -89,7 +89,7 @@ export default function SaveAsTemplateButton({ eventId, eventName, multiSession,
           <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-5" onClick={e => e.stopPropagation()}>
             <p className="font-semibold text-gray-800 mb-1">另存為範本</p>
             <p className="text-xs text-gray-500 mb-3">
-              會把目前畫面上的 {fields.length} 個欄位{multiSession ? '（含場次共用子欄位）' : ''}存成範本。
+              會把目前畫面上的 {fields.length} 個欄位{multiSession ? '（含場次子題目）' : ''}存成範本。
             </p>
 
             {done ? (

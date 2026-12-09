@@ -684,7 +684,7 @@ export default function EventDetailPage() {
           <p>已從「{copyInfo.copiedFrom}」複製建立，請檢查設定後改為進行中</p>
           {copyInfo.droppedRefs?.length > 0 && (
             <p className="text-xs text-amber-700">
-              ⚠️ 有 {copyInfo.droppedRefs.length} 個場次子欄位的「限定場次」設定對不到新場次，已移除：
+              ⚠️ 有 {copyInfo.droppedRefs.length} 個場次子題目的「只在某些場次」設定對不到新場次，已移除：
               {[...new Set(copyInfo.droppedRefs.map(r => r.field_key))].join('、')}
             </p>
           )}

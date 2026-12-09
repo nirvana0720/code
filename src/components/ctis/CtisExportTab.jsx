@@ -23,8 +23,31 @@ const SECTIONS = [
   { key: 'preview', label: '③ 預覽與匯出' },
 ]
 const PERIOD_LABELS = { morning: '上午', afternoon: '下午', evening: '晚上' }
-const UNSAVED_MSG = 'CTIS 匯出設定還沒有儲存，離開後剛剛的修改會不見。確定要離開嗎？'
+const UNSAVED_MSG = 'CTIS 批次報名設定還沒有儲存，離開後剛剛的修改會不見。確定要離開嗎？'
 const flashKey = eventId => `ctis_flash_${eventId}`
+
+/** 分頁最上方的白話步驟說明（可收合，預設展開；收合狀態不記住） */
+function CtisIntroBox() {
+  const [open, setOpen] = useState(true)
+  return (
+    <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-base text-amber-800">
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        className="w-full flex items-center justify-between gap-2 text-left font-medium"
+        aria-expanded={open}
+      >
+        <span>ℹ️ 這個分頁是做什麼的？</span>
+        <span className="text-sm text-amber-700 shrink-0">{open ? '收起 ▲' : '展開 ▼'}</span>
+      </button>
+      {open && (
+        <p className="mt-2">
+          這裡用來把這場活動的報名資料，整理成山上 CTIS 可以「批次匯入」的 Excel。步驟：① 上傳山上給的模板、確認每一欄要填什麼 → ② 設定用齋與交通時間 → ③ 預覽檢查（紅色要改、黃色請確認），處理需要手動報名的人 → 下載 Excel，交給山上匯入。
+        </p>
+      )}
+    </div>
+  )
+}
 
 function sessionLabel(s) {
   const m = /^\d{4}-(\d{2})-(\d{2})/.exec(s.date || '')
@@ -164,7 +187,7 @@ export default function CtisExportTab({ event, registrationCount = 0, onFieldsCh
     setSaving(false)
     if (!success) { setError(err); return }
     setSavedSnapshot(JSON.stringify(draft))
-    setMsg('✅ 已儲存 CTIS 匯出設定，欄位對應也記下來了，下次其他活動用同樣的欄名會自動帶入。')
+    setMsg('✅ 已儲存 CTIS 批次報名設定，欄位對應也記下來了，下次其他活動用同樣的欄名會自動帶入。')
   }
 
   /** 「也匯出未核准的人」：只改這一項並馬上存（用上次儲存的設定，不會連帶存到還沒儲存的其他修改）。回傳錯誤訊息（成功回 null） */
@@ -193,7 +216,7 @@ export default function CtisExportTab({ event, registrationCount = 0, onFieldsCh
       return `報名欄位已經新增 ${res.created.length} 個，但 CTIS 設定沒有存成功：${saved.error} 請關閉視窗後按「儲存設定」。`
     }
     setShowCreate(false)
-    const done = `✅ 已新增 ${res.created.length} 個報名欄位（${res.created.map(f => f.field_label).join('、')}），對應也已改成這些新欄位並儲存。可以到「動態欄位」分頁調整欄位的細節。`
+    const done = `✅ 已新增 ${res.created.length} 個報名欄位（${res.created.map(f => f.field_label).join('、')}），對應也已改成這些新欄位並儲存。可以到「報名題目」分頁調整欄位的細節。`
     if (onFieldsChanged) {
       sessionStorage.setItem(flashKey(eventId), done)
       setSavedSnapshot(JSON.stringify(next))
@@ -206,7 +229,7 @@ export default function CtisExportTab({ event, registrationCount = 0, onFieldsCh
     return null
   }
 
-  if (loading) return <p className="text-base text-gray-500 py-8 text-center">讀取 CTIS 匯出設定中…</p>
+  if (loading) return <p className="text-base text-gray-500 py-8 text-center">讀取 CTIS 批次報名設定中…</p>
   if (loadError) {
     return (
       <div className="bg-white rounded-xl border border-red-200 p-5 space-y-3">
@@ -220,9 +243,7 @@ export default function CtisExportTab({ event, registrationCount = 0, onFieldsCh
 
   return (
     <div ref={rootRef} className="space-y-6">
-      <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-base text-amber-800">
-        把本活動的報名資料，依山上「CTIS 批次匯入模板」的欄位整理成 Excel。先上傳模板、確認每一欄要填什麼，再設定活動時間，最後到「③ 預覽與匯出」檢查並下載 Excel。
-      </div>
+      <CtisIntroBox />
 
       <div className="sticky top-0 z-10 bg-white/95 backdrop-blur border border-gray-200 rounded-xl px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
         <div className="flex gap-2 flex-wrap">

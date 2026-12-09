@@ -52,7 +52,7 @@ export async function copyEventAsNew(sourceEventId, { name, date_start, date_end
   const fields = (fRes.data || []).map(f => stripChildRow(f, newId))
   if (fields.length > 0) {
     const { error } = await supabase.from('event_fields').insert(fields)
-    if (error) return rollback('動態欄位', error.message)
+    if (error) return rollback('報名題目', error.message)
   }
 
   // ── 4. 場次（日期平移）＋舊→新 session_id 對照表 ──
@@ -98,7 +98,7 @@ export async function copyEventAsNew(sourceEventId, { name, date_start, date_end
   const ctisRow = buildCopiedCtisSettings(ctisRes.data, newId, shiftDays)
   if (ctisRow) {
     const { error } = await supabase.from('event_ctis_settings').insert(ctisRow)
-    if (error) return rollback('CTIS 匯出設定', error.message)
+    if (error) return rollback('CTIS 批次報名設定', error.message)
   }
 
   // ── 8. 日期相關動態欄位依新日期重新產生（與 EventDetailPage 儲存設定流程相同）──

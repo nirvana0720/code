@@ -33,7 +33,7 @@ export default function FieldConditionEditor({ field, allFields, onChange }) {
   return (
     <div className="bg-purple-50/50 border border-purple-100 rounded-lg px-3 py-2.5 space-y-2">
       <div className="flex items-center gap-2 flex-wrap text-sm text-gray-700">
-        <span>這題要不要每個人都看到？</span>
+        <span>這個欄位要不要每個人都看到？</span>
         <select value={conditional ? 'some' : 'all'} onChange={e => setMode(e.target.value)} className={selectCls}>
           <option value="all">每個人都看到</option>
           <option value="some">只有特定人才看到</option>
@@ -43,7 +43,7 @@ export default function FieldConditionEditor({ field, allFields, onChange }) {
         <div className="flex items-center gap-2 flex-wrap text-sm text-gray-700">
           <span>當</span>
           <select value={showIfKey} onChange={e => updateShowIf(e.target.value, '')} className={selectCls}>
-            <option value="">請選題目</option>
+            <option value="">請選欄位</option>
             {allFields.filter(f => f.field_label).map((f, i) => (
               <option key={f.field_key || i} value={f.field_key}>{f.field_label}</option>
             ))}

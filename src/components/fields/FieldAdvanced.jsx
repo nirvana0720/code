@@ -4,7 +4,7 @@ import { patchMeta } from '../../lib/fields/optionMeta'
 
 // 看板統計用途（原「看板角色」）；value 是存進資料庫的值，不能改
 export const DASHBOARD_ROLES = [
-  { value: '',             label: '一般題目（不特別統計）' },
+  { value: '',             label: '一般欄位（不特別統計）' },
   { value: 'identity',     label: '統計身分別人數' },
   { value: 'lunch_total',  label: '統計午齋份數' },
   { value: 'parking_kind', label: '統計停車車種' },
@@ -31,7 +31,7 @@ export default function FieldAdvanced({ field, onChange }) {
       <div className="px-3 pb-3 pt-1 space-y-3">
         <div>
           <label className="block text-xs font-medium text-gray-500 mb-1">
-            題目代號<span className="text-gray-400 font-normal ml-1">（自動填入，通常不需更改）</span>
+            欄位代號<span className="text-gray-400 font-normal ml-1">（自動填入，通常不需更改）</span>
           </label>
           <input
             value={field.field_key}
@@ -42,7 +42,7 @@ export default function FieldAdvanced({ field, onChange }) {
         </div>
         <div>
           <label className="block text-xs font-medium text-gray-500 mb-1">
-            看板統計用途<span className="text-gray-400 font-normal ml-1">（推動看板用；不確定就留「一般題目」）</span>
+            看板統計用途<span className="text-gray-400 font-normal ml-1">（推動看板用；不確定就留「一般欄位」）</span>
           </label>
           <select
             value={field.dashboard_role || ''}

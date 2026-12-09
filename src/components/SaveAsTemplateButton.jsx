@@ -19,14 +19,14 @@ export default function SaveAsTemplateButton({ eventId, eventName, multiSession,
     // 畫面上的欄位還沒按「儲存欄位」→ 先問要不要儲存
     const { fields: saved, error: getErr } = await getEventFields(eventId)
     if (!getErr && fieldsDiffer(fields, saved)) {
-      if (window.confirm('報名題目還沒儲存，要先儲存嗎？\n\n（按「取消」也可以繼續，範本會存目前畫面上的題目）')) {
+      if (window.confirm('報名欄位還沒儲存，要先儲存嗎？\n\n（按「取消」也可以繼續，範本會存目前畫面上的欄位）')) {
         const { success, error: saveErr } = await saveEventFields(eventId, fields)
         if (!success) {
           setBusy(false)
-          setSaveMsg?.(`❌ 題目儲存失敗：${saveErr}`)
+          setSaveMsg?.(`❌ 欄位儲存失敗：${saveErr}`)
           return
         }
-        setSaveMsg?.('✅ 題目已儲存')
+        setSaveMsg?.('✅ 欄位已儲存')
         setTimeout(() => setSaveMsg?.(''), 3000)
       }
     }
@@ -70,7 +70,7 @@ export default function SaveAsTemplateButton({ eventId, eventName, multiSession,
     setBusy(false)
     if (err) { setError(`存成範本失敗：${err}`); return }
 
-    setDone(`已存成範本，之後在任何活動的報名題目頁按「📋 套用${trimmed}」即可使用`)
+    setDone(`已存成範本，之後在任何活動的報名欄位頁按「📋 套用${trimmed}」即可使用`)
     onSaved?.()
   }
 
@@ -89,7 +89,7 @@ export default function SaveAsTemplateButton({ eventId, eventName, multiSession,
           <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-5" onClick={e => e.stopPropagation()}>
             <p className="font-semibold text-gray-800 mb-1">另存為範本</p>
             <p className="text-xs text-gray-500 mb-3">
-              會把目前畫面上的 {fields.length} 個欄位{multiSession ? '（含場次子題目）' : ''}存成範本。
+              會把目前畫面上的 {fields.length} 個欄位{multiSession ? '（含場次子欄位）' : ''}存成範本。
             </p>
 
             {done ? (

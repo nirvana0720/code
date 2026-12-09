@@ -14,16 +14,16 @@ export function cleanSessionFieldsForSave(list) {
 /** 儲存前檢查。回傳 { ok: true } 或 { ok: false, msg }（msg 以 ⚠️ 開頭，面板用它決定提示顏色） */
 export function validateSessionFields(list) {
   for (const f of list || []) {
-    if (!f.field_label?.trim()) return { ok: false, msg: '⚠️ 請填寫每一題的題目' }
-    if (!f.field_key?.trim())    return { ok: false, msg: '⚠️ 請填寫每一題的題目代號（在進階設定裡）' }
+    if (!f.field_label?.trim()) return { ok: false, msg: '⚠️ 請填寫每個欄位的名稱' }
+    if (!f.field_key?.trim())    return { ok: false, msg: '⚠️ 請填寫每個欄位的欄位代號（在進階設定裡）' }
   }
   const badRadio = (list || []).find(
     f => f.field_type === 'radio' && (f.options || []).filter(o => o?.trim()).length === 0
   )
-  if (badRadio) return { ok: false, msg: '⚠️ 「' + badRadio.field_label + '」是單選題，請至少設定一個選項' }
+  if (badRadio) return { ok: false, msg: '⚠️ 「' + badRadio.field_label + '」是單選，請至少設定一個選項' }
   const seen = new Set()
   for (const f of (list || [])) {
-    if (seen.has(f.field_key)) return { ok: false, msg: '⚠️ 題目代號「' + f.field_key + '」重複了，請到進階設定修改' }
+    if (seen.has(f.field_key)) return { ok: false, msg: '⚠️ 欄位代號「' + f.field_key + '」重複了，請到進階設定修改' }
     seen.add(f.field_key)
   }
   return { ok: true }

@@ -33,7 +33,7 @@ export default function FieldEditor({ field, allFields, onChange, onRemove }) {
   return (
     <div className="p-4 space-y-4">
       <div>
-        <label className="block text-sm font-medium text-gray-600 mb-1">題目</label>
+        <label className="block text-sm font-medium text-gray-600 mb-1">欄位名稱</label>
         <input
           value={field.field_label}
           onChange={e => onChange({ ...field, field_label: e.target.value })}
@@ -44,7 +44,7 @@ export default function FieldEditor({ field, allFields, onChange, onRemove }) {
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-600 mb-1">題型</label>
+        <label className="block text-sm font-medium text-gray-600 mb-1">欄位類型</label>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {FIELD_TYPE_CHOICES.map(c => {
             const active = field.field_type === c.type
@@ -111,7 +111,7 @@ export default function FieldEditor({ field, allFields, onChange, onRemove }) {
         <button type="button"
           onClick={onRemove}
           className="text-red-500 hover:text-red-700 hover:bg-red-50 text-sm px-3 py-1.5 rounded-lg border border-red-200 transition-colors"
-        >🗑 刪除這題</button>
+        >🗑 刪除這個欄位</button>
       </div>
     </div>
   )

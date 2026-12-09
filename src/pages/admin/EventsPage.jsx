@@ -1276,7 +1276,7 @@ export default function EventsPage() {
               {/* 預設動態欄位 */}
               <details className="border border-gray-200 rounded-lg overflow-hidden">
                 <summary className="flex items-center justify-between px-3 py-2.5 bg-gray-50 cursor-pointer text-sm font-medium text-gray-700 select-none">
-                  <span>📋 預設報名題目（{(templateForm.fields || []).length} 個）</span>
+                  <span>📋 預設報名欄位（{(templateForm.fields || []).length} 個）</span>
                   <span className="text-gray-400 text-xs">點開設定</span>
                 </summary>
                 <div className="px-3 py-3 space-y-2">
@@ -1293,7 +1293,7 @@ export default function EventsPage() {
                     type="button"
                     onClick={tmplFieldList.addField}
                     className="text-sm text-teal-600 hover:text-teal-800 font-medium px-2 py-1 border border-dashed border-teal-300 rounded-lg w-full transition-colors">
-                    ＋ 新增一題
+                    ＋ 新增欄位
                   </button>
                 </div>
               </details>

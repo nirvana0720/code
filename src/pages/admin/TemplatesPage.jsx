@@ -80,7 +80,7 @@ function TemplateEditor({ template, onSaved, onCancelled, isNew }) {
           onClick={list.addField}
           className="border border-dashed border-amber-400 text-amber-700 hover:bg-amber-100 text-sm px-4 py-2 rounded-lg transition-colors"
         >
-          ＋ 新增一題
+          ＋ 新增欄位
         </button>
         <button
           onClick={handleSave}

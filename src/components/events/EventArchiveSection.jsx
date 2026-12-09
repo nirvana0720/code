@@ -76,7 +76,7 @@ export default function EventArchiveSection({
         <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 flex items-start gap-3">
           <div className="flex-1 text-xs text-gray-500">
             <p className="font-medium text-gray-600">永久刪除</p>
-            <p className="mt-0.5">此活動沒有任何報名，可以永久刪除活動設定與報名題目，無法復原。</p>
+            <p className="mt-0.5">此活動沒有任何報名，可以永久刪除活動設定與報名欄位，無法復原。</p>
           </div>
           <button
             disabled={deleting}

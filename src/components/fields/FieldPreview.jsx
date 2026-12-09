@@ -18,16 +18,16 @@ export default function FieldPreview({ fields, editingIndex }) {
         <button type="button" onClick={() => setAnswers({})} className="text-xs text-gray-500 hover:text-gray-700 border border-gray-300 rounded px-2 py-0.5">清除試填</button>
       </div>
       <div className="px-4 py-2 text-xs text-gray-500 border-b border-gray-100 space-y-1">
-        <p>可以在下面試填，看看條件題目會不會出現；試填的內容不會存起來。</p>
+        <p>可以在下面試填，看看有條件的欄位會不會出現；試填的內容不會存起來。</p>
         {editing && (
           <p className="bg-yellow-50 border border-yellow-200 text-yellow-800 rounded px-2 py-1">
-            正在修改：{editing.field_label || '（還沒寫題目）'}
+            正在修改：{editing.field_label || '（還沒填欄位名稱）'}
           </p>
         )}
       </div>
       <div className="p-4 max-h-[70vh] overflow-y-auto">
         {previewFields.length === 0
-          ? <p className="text-sm text-gray-400 text-center py-6">還沒有題目</p>
+          ? <p className="text-sm text-gray-400 text-center py-6">還沒有欄位</p>
           : <DynamicForm fields={previewFields} answers={answers} onChange={setAnswers} />}
       </div>
     </div>

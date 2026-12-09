@@ -216,7 +216,7 @@ export default function CtisExportTab({ event, registrationCount = 0, onFieldsCh
       return `報名欄位已經新增 ${res.created.length} 個，但 CTIS 設定沒有存成功：${saved.error} 請關閉視窗後按「儲存設定」。`
     }
     setShowCreate(false)
-    const done = `✅ 已新增 ${res.created.length} 個報名欄位（${res.created.map(f => f.field_label).join('、')}），對應也已改成這些新欄位並儲存。可以到「報名題目」分頁調整欄位的細節。`
+    const done = `✅ 已新增 ${res.created.length} 個報名欄位（${res.created.map(f => f.field_label).join('、')}），對應也已改成這些新欄位並儲存。可以到「報名欄位」分頁調整欄位的細節。`
     if (onFieldsChanged) {
       sessionStorage.setItem(flashKey(eventId), done)
       setSavedSnapshot(JSON.stringify(next))

@@ -1,4 +1,5 @@
 // 職責：「複製成新年度活動」的純函式（不連線 Supabase，可單元測試）。
+import { refreshColumnRules } from './ctis/ctisNoteRule'
 
 // events 複製時要拿掉、讓資料庫自己產生的欄位
 export const EVENT_COPY_DROP_KEYS = ['event_id', 'created_at', 'updated_at']
@@ -122,4 +123,32 @@ export function remapSessionRefs(field, idMap) {
     if (out[k] !== undefined && out[k] !== null) out[k] = deepRemap(out[k], idMap)
   }
   return { field: out, dropped }
+}
+
+/**
+ * CTIS 匯出設定 → 新活動的 event_ctis_settings 列
+ * columns、template_name、include_rejected 照抄（columns 的檢查規則用說明文字重新算）；time_settings 裡的日期（*_date）平移同樣天數，時間與各餐不動；
+ * 不含手改格（ctis_cell_overrides 跟著報名，不複製）。來源沒有設定 → null
+ */
+export function buildCopiedCtisSettings(settings, newEventId, days) {
+  if (!settings) return null
+  const ts = settings.time_settings || {}
+  const shiftGroup = g => {
+    if (!g || typeof g !== 'object') return g
+    const out = { ...g }
+    for (const k of Object.keys(out)) {
+      if (/_date$/.test(k) && out[k]) out[k] = shiftDate(out[k], days)
+    }
+    return out
+  }
+  const time_settings = { ...ts }
+  if (ts.shuttle) time_settings.shuttle = shiftGroup(ts.shuttle)
+  if (ts.default) time_settings.default = shiftGroup(ts.default)
+  return {
+    event_id: newEventId,
+    template_name: settings.template_name ?? null,
+    columns: refreshColumnRules(settings.columns ?? []),
+    time_settings,
+    include_rejected: !!settings.include_rejected,
+  }
 }

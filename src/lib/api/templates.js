@@ -15,19 +15,23 @@ export async function getTemplates() {
   return { templates: data, error: null }
 }
 
-export async function createTemplate(name, fields, sessionFields = []) {
+export async function createTemplate(name, fields, sessionFields = [], ctisColumns) {
+  const row = { name, fields, session_fields: sessionFields }
+  // CTIS 欄位對應（本活動有 CTIS 設定才會傳；只存 columns，不存時間設定）
+  if (ctisColumns !== undefined) row.ctis_columns = ctisColumns
   const { data, error } = await supabase
     .from('event_templates')
-    .insert({ name, fields, session_fields: sessionFields })
+    .insert(row)
     .select()
     .single()
   if (error) return { template: null, error: error.message }
   return { template: data, error: null }
 }
 
-export async function updateTemplate(templateId, { name, fields, session_fields }) {
+export async function updateTemplate(templateId, { name, fields, session_fields, ctis_columns }) {
   const patch = { name, fields }
   if (session_fields !== undefined) patch.session_fields = session_fields
+  if (ctis_columns !== undefined) patch.ctis_columns = ctis_columns
   const { error } = await supabase
     .from('event_templates')
     .update(patch)

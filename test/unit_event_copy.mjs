@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import {
   buildCopiedEventRow, stripChildRow, shiftDate, daysBetween,
-  suggestNextYearName, suggestNextYearDates, remapSessionRefs,
+  suggestNextYearName, suggestNextYearDates, remapSessionRefs, buildCopiedCtisSettings,
 } from '../src/lib/eventCopyHelpers.js'
 
 let pass = 0, fail = 0
@@ -123,6 +123,36 @@ test('buildCopiedEventRow：去年對照活動＝來源活動，目標人數與�
   assert.equal(row.compare_event_id, 'old-id')
   assert.equal(row.target_count, 120)
   assert.equal(row.volunteer_ratio, 6)
+})
+
+test('buildCopiedCtisSettings：欄位對應照抄、時間設定日期平移、各餐與時間不動', () => {
+  const settings = {
+    template_name: '臘八模板.xlsx', include_rejected: true,
+    columns: [{ header: '姓名', mapping: { kind: 'student', source: 'name' } }],
+    time_settings: {
+      meals: { breakfast: '06:00', lunch: '11:30', dinner: '17:30' },
+      shuttle: { depart_date: '2026-03-01', depart_time: '05:00', arrive_date: '2026-03-01', arrive_time: '07:30', leave_date: '2026-03-02', leave_time: '18:00' },
+      default: { arrive_date: '2026-03-01', arrive_time: '08:00', leave_date: '', leave_time: '17:00' },
+    },
+  }
+  const row = buildCopiedCtisSettings(settings, 'new-id', daysBetween('2026-03-01', '2027-03-01'))
+  assert.equal(row.event_id, 'new-id')
+  assert.equal(row.template_name, '臘八模板.xlsx')
+  assert.equal(row.include_rejected, true)
+  assert.deepEqual(row.columns, settings.columns)
+  assert.deepEqual(row.time_settings.meals, settings.time_settings.meals)
+  assert.deepEqual(
+    [row.time_settings.shuttle.depart_date, row.time_settings.shuttle.arrive_date, row.time_settings.shuttle.leave_date],
+    ['2027-03-01', '2027-03-01', '2027-03-02'],
+  )
+  assert.equal(row.time_settings.shuttle.depart_time, '05:00')
+  assert.equal(row.time_settings.default.arrive_date, '2027-03-01')
+  assert.equal(row.time_settings.default.leave_date, '')
+  assert.equal(settings.time_settings.shuttle.depart_date, '2026-03-01', '來源不能被改到')
+  assert.equal('ctis_cell_overrides' in row, false)
+})
+test('buildCopiedCtisSettings：來源沒有設定 → null（不建立）', () => {
+  assert.equal(buildCopiedCtisSettings(null, 'new-id', 365), null)
 })
 
 console.log(`\n複製成新年度活動：${pass} 通過，${fail} 失敗`)

@@ -35,6 +35,15 @@ export function toTemplateSessionFields(sessionFields) {
   }))
 }
 
+/**
+ * 活動的 CTIS 匯出設定 → 範本 ctis_columns（只存欄位對應 columns，不存時間設定等活動專屬內容）
+ * 本活動沒有 CTIS 設定（沒有任何欄位）→ undefined（範本的 ctis_columns 不動）
+ */
+export function toTemplateCtisColumns(ctisSettings) {
+  const cols = ctisSettings?.columns
+  return Array.isArray(cols) && cols.length > 0 ? cols.map(c => ({ ...c })) : undefined
+}
+
 /** 畫面上的欄位與資料庫已存的欄位是否不同（＝還沒按「儲存欄位」） */
 export function fieldsDiffer(screenFields, savedFields) {
   return JSON.stringify(toTemplateFields(screenFields)) !== JSON.stringify(toTemplateFields(savedFields))

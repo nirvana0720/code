@@ -5,6 +5,7 @@ import { supabase, chunk } from './client'
 import { setApprovalStatus } from '../approvalApi'
 import { normalizeHeader } from '../ctis/ctisHeader'
 import { withDefaultTimeSettings } from '../ctis/ctisTimes'
+import { refreshColumnRules } from '../ctis/ctisNoteRule'
 import { CTIS_ID_HEADER } from '../../config/ctisRules'
 
 const BATCH = 200
@@ -21,13 +22,16 @@ function emptySettings(eventId) {
   }
 }
 
-/** 讀本活動的 CTIS 匯出設定；沒有就回空設定 */
+/** 讀本活動的 CTIS 匯出設定；沒有就回空設定。每欄的檢查規則用說明文字重新算（舊活動也套用最新的解析規則） */
 export async function getCtisSettings(eventId) {
   const { data, error } = await supabase
     .from('event_ctis_settings').select('*').eq('event_id', eventId).maybeSingle()
   if (error) return { settings: emptySettings(eventId), error: friendly(error, '讀取 CTIS 匯出設定失敗，請重新整理再試一次。') }
   if (!data) return { settings: emptySettings(eventId), error: null }
-  return { settings: { ...data, time_settings: withDefaultTimeSettings(data.time_settings) }, error: null }
+  return {
+    settings: { ...data, columns: refreshColumnRules(data.columns || []), time_settings: withDefaultTimeSettings(data.time_settings) },
+    error: null,
+  }
 }
 
 /** 存設定（upsert），同時把每欄的對應寫進全系統記憶 */
@@ -234,4 +238,36 @@ export async function appendEventFields(eventId, newFields) {
 /** 匯出後把這些報名標成「已在 CTIS 報名」（沿用山上審核的狀態） */
 export async function markExportedAsCtisRegistered(regIds) {
   return setApprovalStatus(regIds, 'ctis_registered')
+}
+
+/** 查一位學員（填學編前確認學編是否已存在、學員編輯視窗讀 CTIS 學編）；找不到回 student:null */
+export async function getStudentBrief(studentId) {
+  const id = String(studentId ?? '').trim()
+  if (!id) return { student: null, error: null }
+  const { data, error } = await supabase
+    .from('students').select('student_id, name, ctis_student_id').eq('student_id', id).maybeSingle()
+  if (error) return { student: null, error: friendly(error, '查詢學員資料失敗，請再試一次。') }
+  return { student: data || null, error: null }
+}
+
+/**
+ * 套用範本時帶入 CTIS 欄位對應：只有本活動「還沒有」CTIS 設定時才寫入，已有設定就不動
+ * @returns {{ applied:boolean, error:string|null }}
+ */
+export async function applyTemplateCtisColumns(eventId, ctisColumns) {
+  if (!eventId || !Array.isArray(ctisColumns) || ctisColumns.length === 0) return { applied: false, error: null }
+  const { data: existing, error: readErr } = await supabase
+    .from('event_ctis_settings').select('event_id').eq('event_id', eventId).maybeSingle()
+  if (readErr) return { applied: false, error: friendly(readErr, '讀取 CTIS 匯出設定失敗，範本的 CTIS 欄位對應沒有帶入。') }
+  if (existing) return { applied: false, error: null }
+  const { error } = await supabase.from('event_ctis_settings').insert({
+    event_id: eventId,
+    columns: refreshColumnRules(ctisColumns),
+    time_settings: {},
+    include_rejected: false,
+    updated_at: new Date().toISOString(),
+  })
+  if (error?.code === '23505') return { applied: false, error: null }
+  if (error) return { applied: false, error: friendly(error, '範本的 CTIS 欄位對應沒有帶入，請到「CTIS 匯出」分頁重新設定。') }
+  return { applied: true, error: null }
 }

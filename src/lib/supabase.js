@@ -208,4 +208,6 @@ export {
   setStudentCtisId,
   markExportedAsCtisRegistered,
   appendEventFields,
+  getStudentBrief,
+  applyTemplateCtisColumns,
 } from './api/ctis'

@@ -67,7 +67,7 @@ const fields = [
   { field_key: 'room_mate', field_label: '欲同寮者', field_type: 'text' },
 ]
 const timeSettings = {
-  meals: { breakfast: '06:30', lunch: '11:30', dinner: '17:30' },
+  meals: { breakfast: '06:00', lunch: '11:30', dinner: '17:30' },
   shuttle: { depart_date: '2027-01-15', depart_time: '05:00', arrive_date: '2027-01-15', arrive_time: '07:30', leave_date: '2027-01-15', leave_time: '18:00' },
   default: { arrive_date: '2027-01-15', arrive_time: '08:00', leave_date: '2027-01-15', leave_time: '17:00' },
 }

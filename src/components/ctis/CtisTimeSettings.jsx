@@ -1,5 +1,8 @@
 // CTIS 匯出 ②：活動時間設定——各餐時間、精舍車時間、其他人預設時間。
 // 只負責輸入；預設值與日期帶入由上層用 withEventDates（src/lib/ctis/ctisTimes.js）補好再傳進來。
+// 精舍車或其他人預設有空白時，上方顯示黃色提醒（判斷用 missingTimeSettings）。
+import { missingTimeSettings, MISSING_TIME_MSG } from '../../lib/ctis/ctisTimes'
+
 const inputCls = 'border border-gray-300 rounded-lg px-2 py-1.5 text-base bg-white'
 
 function DateTimeInput({ label, date, time, onDate, onTime }) {
@@ -34,8 +37,16 @@ export default function CtisTimeSettings({ value, onChange }) {
     />
   )
 
+  const missing = missingTimeSettings(value)
+
   return (
     <div className="space-y-6">
+      {missing.length > 0 && (
+        <div className="bg-yellow-50 border border-yellow-300 rounded-xl px-4 py-3 text-base text-yellow-900">
+          <p className="font-medium">⚠️ {MISSING_TIME_MSG}</p>
+          <p className="mt-1">目前空白：{missing.join('、')}</p>
+        </div>
+      )}
       <Block
         title="🍚 各餐時間"
         desc="用來判斷每個人有沒有用齋：這一餐的時間落在他抵寺到離寺之間，用齋欄就會填 1。"

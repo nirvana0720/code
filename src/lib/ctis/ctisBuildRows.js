@@ -8,9 +8,9 @@
 //    都沒有 → 需手動報名。
 // 匯出對象：本活動全部報名；山上審核活動排除「未核准」（include_rejected 打勾才含）。
 
-import { normalizeHeader } from './ctisHeader'
+import { normalizeHeader, headerKey } from './ctisHeader'
 import { computeTransport, buildCarIndex } from './ctisTransport'
-import { computeTimes, mealFlag, normDate } from './ctisTimes'
+import { computeTimes, mealFlag, normDate, hasDateWithoutTime, MISSING_TIME_MSG } from './ctisTimes'
 import {
   CTIS_ID_HEADER, COMPOUND_SURNAMES, LODGING_FIELD_KEYS, STAY_FIELD_KEYS, VOLUNTEER_VALUE,
 } from '../../config/ctisRules'
@@ -19,7 +19,14 @@ export const YELLOW = {
   SPLIT_NAME: '姓名由系統拆開，請確認',
   PLATE_CONFLICT: '去程、回程車牌不同，請確認',
   RECOGNIZED: '學編由系統用姓名＋代報者認出，請確認',
+  NO_TIME: MISSING_TIME_MSG,
 }
+
+/**
+ * 手改格的鍵：整個欄名去空白（含日期前綴）。多日活動有好幾欄「早齋」，用去日期的欄名會互相蓋掉，
+ * 所以每一欄各自存；沒有日期前綴的欄（例：學員編號）跟 normalizeHeader 的 norm 相同，舊資料照樣讀得到。
+ */
+export const overrideKey = col => headerKey(col?.header)
 
 const isAStudentId = id => /^A/i.test(String(id || ''))
 const trimName = s => String(s ?? '').replace(/[\s　]+/g, '')
@@ -165,9 +172,10 @@ export function buildCtisRows(input) {
       else if (m.kind === 'calc') {
         systemValue = calcValue(m, { transport, times, colDate: col.date, event, timeSettings })
         if (m.calc === 'plate' && transport.plateConflict) flags.push(YELLOW.PLATE_CONFLICT)
+        if (hasDateWithoutTime(m.calc, times)) flags.push(YELLOW.NO_TIME)
       } else if (m.kind === 'manual') systemValue = m.fixed ?? ''
 
-      const ov = ovRows[col.norm]
+      const ov = ovRows[overrideKey(col)]
       if (ov) {
         const stale = !!(ov.updated_at && reg.updated_at && new Date(reg.updated_at) > new Date(ov.updated_at))
         return { value: ov.value ?? '', systemValue, source: 'override', flags: [], stale }

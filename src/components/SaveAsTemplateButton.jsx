@@ -1,9 +1,9 @@
 // 職責：活動「動態欄位」頁的「另存為範本」按鈕＋小視窗。
-// 存的是目前畫面上的欄位（多場次活動一併存場次共用子欄位）；同名範本會先詢問是否覆蓋。
+// 存的是目前畫面上的欄位（多場次活動一併存場次共用子欄位；有 CTIS 匯出設定的一併存欄位對應）；同名範本會先詢問是否覆蓋。
 // 存好後呼叫 onSaved()，讓活動詳細頁重新讀範本清單，新的「📋 套用」按鈕馬上出現。
 import { useState } from 'react'
-import { getEventFields, saveEventFields, getEventSessionFields, getTemplates, createTemplate, updateTemplate } from '../lib/supabase'
-import { toTemplateFields, toTemplateSessionFields, fieldsDiffer, findTemplateByName } from '../lib/templateFromEvent'
+import { getEventFields, saveEventFields, getEventSessionFields, getTemplates, createTemplate, updateTemplate, getCtisSettings } from '../lib/supabase'
+import { toTemplateFields, toTemplateSessionFields, toTemplateCtisColumns, fieldsDiffer, findTemplateByName } from '../lib/templateFromEvent'
 
 export default function SaveAsTemplateButton({ eventId, eventName, multiSession, fields, onSaved, setSaveMsg }) {
   const [open, setOpen] = useState(false)
@@ -49,6 +49,11 @@ export default function SaveAsTemplateButton({ eventId, eventName, multiSession,
       tmplSessionFields = toTemplateSessionFields(sf)
     }
 
+    // 本活動有 CTIS 匯出設定 → 一併存欄位對應（只存 columns）
+    const { settings: ctisSettings, error: ctisErr } = await getCtisSettings(eventId)
+    if (ctisErr) { setBusy(false); setError(ctisErr); return }
+    const ctisColumns = toTemplateCtisColumns(ctisSettings)
+
     const { templates, error: listErr } = await getTemplates()
     if (listErr) { setBusy(false); setError(`讀取範本失敗：${listErr}`); return }
     const existing = findTemplateByName(templates, trimmed)
@@ -56,10 +61,10 @@ export default function SaveAsTemplateButton({ eventId, eventName, multiSession,
     let err = null
     if (existing) {
       if (!window.confirm(`已經有名為「${trimmed}」的範本，要覆蓋嗎？`)) { setBusy(false); return }
-      const res = await updateTemplate(existing.template_id, { name: trimmed, fields: tmplFields, session_fields: tmplSessionFields })
+      const res = await updateTemplate(existing.template_id, { name: trimmed, fields: tmplFields, session_fields: tmplSessionFields, ctis_columns: ctisColumns })
       err = res.error
     } else {
-      const res = await createTemplate(trimmed, tmplFields, tmplSessionFields)
+      const res = await createTemplate(trimmed, tmplFields, tmplSessionFields, ctisColumns)
       err = res.error
     }
     setBusy(false)

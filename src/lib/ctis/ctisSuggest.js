@@ -72,3 +72,46 @@ export function suggestAllMappings(columns, ctx = {}) {
     return { ...c, mapping, suggestSource: source }
   })
 }
+
+// ── 第 3 批：「已手動調整」小標、「有回答就填 1」 ──────────────────
+
+const cleanObj = v => {
+  if (Array.isArray(v)) return v.map(cleanObj)
+  if (v && typeof v === 'object') {
+    return Object.keys(v).sort().reduce((o, k) => {
+      if (v[k] !== undefined) o[k] = cleanObj(v[k])
+      return o
+    }, {})
+  }
+  return v
+}
+
+/** 兩個 mapping 是否完全一樣（不管屬性順序；值為 undefined 的屬性當作沒有） */
+export function sameMapping(a, b) {
+  return JSON.stringify(cleanObj(a || null)) === JSON.stringify(cleanObj(b || null))
+}
+
+/**
+ * 改了一欄的 mapping 之後：跟系統建議完全一樣 → 不算手動調整，小標恢復原本的來源；不一樣 → 已手動調整
+ * @param {{header:string, rule?:object}} column
+ * @param {object} mapping 新的 mapping
+ * @param {object} ctx 同 suggestMapping
+ */
+export function withEditedFlag(column, mapping, ctx = {}) {
+  const { mapping: _m, suggestSource: _s, edited: _e, ...rest } = column || {}
+  const suggestion = suggestMapping(rest, ctx)
+  if (sameMapping(mapping, suggestion.mapping)) return { ...rest, mapping, suggestSource: suggestion.source, edited: false }
+  return { ...rest, mapping, suggestSource: column?.suggestSource, edited: true }
+}
+
+/** 「有回答就填 1」只適用山上說明是「需填1」的欄 */
+export const allowsOneIfAnswered = column => column?.rule?.format === 'one'
+
+/** 不是「需填1」的欄卻勾著「有回答就填 1」→ 自動取消（其他內容不動） */
+export function dropInvalidOneIfAnswered(columns) {
+  return (columns || []).map(c => {
+    if (!c?.mapping?.oneIfAnswered || allowsOneIfAnswered(c)) return c
+    const { oneIfAnswered: _o, ...mapping } = c.mapping
+    return { ...c, mapping }
+  })
+}

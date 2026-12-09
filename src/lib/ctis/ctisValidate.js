@@ -12,6 +12,23 @@ export const RED = {
   NUMBER: '只能填數字',
   ALLOWED: '不在允許的選項內',
   REQUIRED_IF: '依條件必填，不能空白',
+  RIDE_INFO: '搭車資訊格式要是「日期大車／小車/日期大車／小車」',
+}
+
+// 搭車資訊一邊：空白，或「YYYY-MM-DD大車」「YYYY-MM-DD小車」
+const RIDE_SIDE_RE = /^(\d{4}-\d{2}-\d{2})(大車|小車)$/
+
+/** 搭車資訊格式：「/」兩邊各是「YYYY-MM-DD大車」或「YYYY-MM-DD小車」或空白，但不能兩邊都空 */
+export function isValidRideInfo(v) {
+  const parts = String(v ?? '').trim().split('/')
+  if (parts.length !== 2) return false
+  const [go, back] = parts.map(p => p.trim())
+  if (!go && !back) return false
+  return [go, back].every(p => {
+    if (!p) return true
+    const m = RIDE_SIDE_RE.exec(p)
+    return !!m && isValidDate(m[1])
+  })
 }
 
 function isValidDate(v) {
@@ -39,6 +56,7 @@ export function validateCell(value, rule, valueOf = () => '') {
   if (r.format === 'date' && !isValidDate(v)) return RED.DATE
   if (r.format === 'time' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v)) return RED.TIME
   if (r.format === 'one' && v !== '1') return RED.ONE
+  if (r.format === 'ride_info' && !isValidRideInfo(v)) return RED.RIDE_INFO
   if (r.format === 'number' && !/^\d+$/.test(v)) return RED.NUMBER
   if (Array.isArray(r.allowed) && r.allowed.length > 0 && !r.allowed.includes(v)) return RED.ALLOWED
   return null

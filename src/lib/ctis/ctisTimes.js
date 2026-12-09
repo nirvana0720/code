@@ -68,6 +68,32 @@ export function withEventDates(ts, event) {
   }
 }
 
+// 有日期沒有時間的提醒（預覽的黃格、② 活動時間設定頁上方共用）
+export const MISSING_TIME_MSG = '有日期沒有時間，請到② 活動時間設定填精舍車或其他人的預設時間'
+
+const TIME_SETTING_LABELS = [
+  ['shuttle', 'depart', '精舍車出發'], ['shuttle', 'arrive', '精舍車抵寺'], ['shuttle', 'leave', '精舍車離寺'],
+  ['default', 'arrive', '其他人抵寺'], ['default', 'leave', '其他人離寺'],
+]
+
+/** ② 活動時間設定：精舍車、其他人預設時間有哪些空白（日期或時間），回傳白話項目，例：['精舍車出發時間'] */
+export function missingTimeSettings(ts) {
+  const s = withDefaultTimeSettings(ts)
+  const out = []
+  for (const [group, prefix, label] of TIME_SETTING_LABELS) {
+    if (!String(s[group][`${prefix}_date`] ?? '').trim()) out.push(`${label}日期`)
+    if (!String(s[group][`${prefix}_time`] ?? '').trim()) out.push(`${label}時間`)
+  }
+  return out
+}
+
+/** 時間欄（出發／抵寺／離寺／護持起迄）：對應的日期有值、時間卻空白 → true */
+export function hasDateWithoutTime(calc, times) {
+  const m = /^(depart|arrive|leave|serve_start|serve_end)_time$/.exec(String(calc || ''))
+  if (!m) return false
+  return !!times?.[`${m[1]}_date`] && !times?.[calc]
+}
+
 const stamp = (date, time) => (date && time ? `${date} ${time}` : '')
 
 /** 這個方向是否搭精舍車（含精舍小車）：排在大車，或答案含「精舍小車」 */

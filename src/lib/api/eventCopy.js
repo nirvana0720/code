@@ -77,7 +77,7 @@ export async function copyEventAsNew(sourceEventId, { name, date_start, date_end
   })
   if (sessionFields.length > 0) {
     const { error } = await supabase.from('event_session_fields').insert(sessionFields)
-    if (error) return rollback('場次子欄位', error.message)
+    if (error) return rollback('場次子題目', error.message)
   }
 
   // ── 6. 功德主欄位 ──

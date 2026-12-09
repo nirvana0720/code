@@ -6,8 +6,7 @@ export function VolunteerAccessFields({ volunteers, eventVolunteerIds, setEventV
   return (
     <>
       {/* 義工存取設定（勾選後請按頂部「💾 儲存設定」一併儲存） */}
-      <div className="mt-4 bg-white rounded-xl border border-gray-200 p-5">
-        <p className="text-sm font-semibold text-gray-700 mb-1">👤 義工存取設定</p>
+      <div>
         <p className="text-xs text-gray-500 mb-3">
           勾選的義工帳號登入後台後，即可看到此活動的報名名單。
           <span className="text-amber-600">修改後請按頂部「💾 儲存設定」一併儲存。</span>
@@ -46,4 +45,9 @@ export function VolunteerAccessFields({ volunteers, eventVolunteerIds, setEventV
       </div>
     </>
   )
+}
+
+/** ⑧ 義工可管理區塊內容（勾選後隨儲存設定一起存） */
+export default function VolunteerAccessSection(props) {
+  return <VolunteerAccessFields {...props} />
 }

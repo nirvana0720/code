@@ -1,6 +1,7 @@
 // 活動設定 ③ 交通與住宿：多日交通（含分時段）、對外公開排車、住宿安排、對外公開寮號、學員配合事項範本。
 // （從 EventInfoTab.jsx 原樣搬出）
 import { slotsForDirection } from '../../lib/carSlotHelpers'
+import { SectionForm } from './SettingsSection'
 
 const UP_SLOT_CHOICES = ['上午', '中午', '下午']
 const DOWN_SLOT_CHOICES = ['上午', '中午', '下午', '晚上']
@@ -144,5 +145,16 @@ export function TransportOptions({ form, setForm }) {
         />
       </div>
     </>
+  )
+}
+
+
+/** ③ 交通與住宿區塊內容 */
+export default function TransportSection({ form, setForm }) {
+  return (
+    <SectionForm>
+      <MultiDayTransport form={form} setForm={setForm} />
+      <TransportOptions form={form} setForm={setForm} />
+    </SectionForm>
   )
 }

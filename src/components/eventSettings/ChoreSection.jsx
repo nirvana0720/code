@@ -1,5 +1,6 @@
 // 活動設定 ⑦ 福慧出坡：是否需要排坡、出坡／報到時間。
 // （從 EventInfoTab.jsx 原樣搬出）
+import { SectionForm } from './SettingsSection'
 
 /** 福慧出坡勾選；勾了才出現出坡／報到時間 */
 export function ChoreFields({ form, setForm }) {
@@ -69,4 +70,9 @@ export function ChoreFields({ form, setForm }) {
       )}
     </>
   )
+}
+
+/** ⑦ 福慧出坡區塊內容 */
+export default function ChoreSection(props) {
+  return <SectionForm><ChoreFields {...props} /></SectionForm>
 }

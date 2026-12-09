@@ -2,6 +2,7 @@
 // （從 EventInfoTab.jsx 原樣搬出）
 import { uploadEventCoverImage } from '../../lib/supabase'
 import ImagePositionEditor from '../ImagePositionEditor'
+import { SectionForm } from './SettingsSection'
 
 /** 活動介紹頁設定全部（封面上傳是立即上傳，網址隨「儲存設定」存） */
 export function IntroPageFields({ form, setForm, event }) {
@@ -100,14 +101,14 @@ export function IntroPageFields({ form, setForm, event }) {
                 placeholder="顯示標題，例：開山祖師開示：開悟三帖藥"
                 value={link.title}
                 onChange={e => { const ls=[...(form.related_links||[])]; ls[i]={...ls[i],title:e.target.value}; setForm(f=>({...f,related_links:ls})) }}
-                className="flex-1 border rounded px-3 py-1.5 text-sm"
+                className="flex-1 min-w-0 border rounded px-3 py-1.5 text-sm"
               />
               <input
                 type="url"
                 placeholder="網址"
                 value={link.url}
                 onChange={e => { const ls=[...(form.related_links||[])]; ls[i]={...ls[i],url:e.target.value}; setForm(f=>({...f,related_links:ls})) }}
-                className="flex-1 border rounded px-3 py-1.5 text-sm"
+                className="flex-1 min-w-0 border rounded px-3 py-1.5 text-sm"
               />
               <button type="button"
                 onClick={() => setForm(f=>({...f,related_links:(f.related_links||[]).filter((_,idx)=>idx!==i)}))}
@@ -123,4 +124,10 @@ export function IntroPageFields({ form, setForm, event }) {
       </div>
     </>
   )
+}
+
+
+/** ⑤ 活動介紹頁區塊內容 */
+export default function IntroPageSection(props) {
+  return <SectionForm><IntroPageFields {...props} /></SectionForm>
 }

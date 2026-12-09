@@ -1,6 +1,7 @@
 // 活動設定 ① 基本資料：活動名稱、開始／結束日期、地點、活動類型、狀態。
 // （從 EventInfoTab.jsx 原樣搬出）
 import { normalizeDonorFlags, donorFlagClearedNote } from '../../lib/donors/donorPageMode'
+import { SectionForm } from './SettingsSection'
 
 /** 名稱、日期、地點、活動類型、狀態（切換活動類型時會一併整理功德主勾選並提醒） */
 export function BasicFields({ form, setForm, setDonorFlagNote }) {
@@ -63,4 +64,10 @@ export function BasicFields({ form, setForm, setDonorFlagNote }) {
       </div>
     </>
   )
+}
+
+
+/** ① 基本資料區塊內容 */
+export default function BasicSection(props) {
+  return <SectionForm><BasicFields {...props} /></SectionForm>
 }

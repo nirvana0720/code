@@ -3,6 +3,7 @@
 import { toggleEventLock } from '../../lib/supabase'
 import ApprovalSettings from '../approval/ApprovalSettings'
 import AutoLockSetting from '../AutoLockSetting'
+import { SectionForm } from './SettingsSection'
 
 /** 報名方式下拉＋預覽面板 */
 export function RegistrationModeField({ form, setForm }) {
@@ -124,16 +125,16 @@ export function ApprovalField({ form, setForm }) {
 }
 
 /** 停止異動按鈕（按下立即生效）＋自動停止異動時間 */
-export function LockControls({ form, setForm, event, setEvent, id, locking, setLocking, setSaveMsg }) {
+export function LockControls({ form, setForm, setFormImmediate, event, setEvent, id, locking, setLocking, setSaveMsg }) {
   return (
     <>
       {/* 停止異動區塊 */}
-      <div className={`mt-4 rounded-xl border-2 p-5 flex items-start gap-4 ${
+      <div className={`rounded-xl border-2 p-4 sm:p-5 flex flex-wrap sm:flex-nowrap items-start gap-4 ${
         event.locked
           ? 'border-red-300 bg-red-50'
           : 'border-gray-200 bg-white'
       }`}>
-        <div className="flex-1">
+        <div className="flex-1 min-w-0">
           <p className={`text-sm font-semibold ${event.locked ? 'text-red-700' : 'text-gray-700'}`}>
             {event.locked ? '🔒 報名已鎖定（停止異動中）' : '🔓 報名開放中'}
           </p>
@@ -142,9 +143,11 @@ export function LockControls({ form, setForm, event, setEvent, id, locking, setL
               ? '前台學員只能查看報名資料，無法新增、修改或取消。如需調整請在此解鎖。'
               : '按下「停止異動」後，前台將顯示「如需異動請聯絡精舍」，學員無法自行新增或取消報名。'}
           </p>
+          <p className="text-xs text-red-700 mt-1">「停止異動／解除鎖定」按鈕按下立即生效，不需要按儲存設定。</p>
           <AutoLockSetting form={form} setForm={setForm} locked={event.locked} />
         </div>
         <button
+          type="button"
           disabled={locking}
           onClick={async () => {
             setLocking(true)
@@ -153,7 +156,7 @@ export function LockControls({ form, setForm, event, setEvent, id, locking, setL
             setLocking(false)
             if (!success) { setSaveMsg(`❌ 操作失敗：${err}`); return }
             setEvent(ev => ({ ...ev, locked: newLocked, ...(newLocked ? { auto_lock_at: null } : {}) }))
-            if (newLocked) setForm(f => ({ ...f, auto_lock_at: '' })) // 手動鎖定時資料庫已清空自動鎖定時間
+            if (newLocked) (setFormImmediate || setForm)(f => ({ ...f, auto_lock_at: '' })) // 手動鎖定時資料庫已清空自動鎖定時間
             setSaveMsg(newLocked ? '🔒 已停止異動' : '🔓 已開放異動')
             setTimeout(() => setSaveMsg(''), 3000)
           }}
@@ -194,6 +197,21 @@ export function VolunteerOpenOption({ form, setForm, event }) {
           </label>
         </div>
       )}
+    </>
+  )
+}
+
+
+/** ② 報名方式與截止區塊內容：報名方式、山上審核（隨儲存設定存）＋停止異動（立即生效）、鎖定後開放義工 */
+export default function RegistrationSection({ form, setForm, ...lockProps }) {
+  return (
+    <>
+      <SectionForm>
+        <RegistrationModeField form={form} setForm={setForm} />
+        <ApprovalField form={form} setForm={setForm} />
+      </SectionForm>
+      <LockControls form={form} {...lockProps} />
+      <VolunteerOpenOption form={form} setForm={setForm} event={lockProps.event} />
     </>
   )
 }

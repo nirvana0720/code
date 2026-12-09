@@ -3,6 +3,7 @@
 import DonorFlagCheckboxes from '../events/DonorFlagCheckboxes'
 import EventSessionsPanel from '../EventSessionsPanel'
 import EventSessionFieldsPanel from '../EventSessionFieldsPanel'
+import { SectionForm } from './SettingsSection'
 
 /** 功德主相關勾選（依活動類型）、多場次報名（只有精舍活動） */
 export function DharmaFields({ form, setForm, donorFlagNote }) {
@@ -38,6 +39,19 @@ export function SessionPanels({ form, event, setSessions, setSessionTab }) {
           <EventSessionFieldsPanel eventId={event.event_id} />
         </>
       )}
+    </>
+  )
+}
+
+
+/** ④ 法會與功德主區塊內容：功德主勾選、多場次（隨儲存設定存）＋多場次的場次設定面板（各自儲存） */
+export default function DharmaSection({ form, setForm, donorFlagNote, event, setSessions, setSessionTab }) {
+  return (
+    <>
+      <SectionForm>
+        <DharmaFields form={form} setForm={setForm} donorFlagNote={donorFlagNote} />
+      </SectionForm>
+      <SessionPanels form={form} event={event} setSessions={setSessions} setSessionTab={setSessionTab} />
     </>
   )
 }

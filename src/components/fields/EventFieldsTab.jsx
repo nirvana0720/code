@@ -27,7 +27,7 @@ export default function EventFieldsTab({
   const editor = (
     <div className="space-y-3 min-w-0">
       {fields.length === 0 && (
-        <p className="text-gray-400 text-sm text-center py-6">還沒有報名題目，點下方按鈕新增</p>
+        <p className="text-gray-400 text-sm text-center py-6">還沒有報名欄位，點下方按鈕新增</p>
       )}
       {fields.map((f, i) => (
         <FieldRow
@@ -42,7 +42,7 @@ export default function EventFieldsTab({
           onClick={list.addField}
           className="border border-dashed border-amber-400 text-amber-700 hover:bg-amber-50 text-sm px-4 py-2 rounded-lg transition-colors"
         >
-          ＋ 新增一題
+          ＋ 新增欄位
         </button>
         <SaveAsTemplateButton
           eventId={id}
@@ -75,7 +75,7 @@ export default function EventFieldsTab({
           disabled={saving}
           className="bg-amber-700 hover:bg-amber-800 text-white text-sm font-medium px-5 py-2 rounded-lg transition-colors disabled:opacity-50 ml-auto"
         >
-          {saving ? '儲存中…' : '儲存題目'}
+          {saving ? '儲存中…' : '儲存欄位'}
         </button>
       </div>
     </div>
@@ -85,13 +85,13 @@ export default function EventFieldsTab({
     <div className="space-y-4">
       {event?.walkin_mode && (
         <div className="bg-teal-50 border border-teal-300 rounded-xl px-4 py-3 text-sm text-teal-800">
-          ℹ️ 此活動已啟用「自由刷卡模式」，學員刷卡後<strong>直接記錄到場，不會顯示任何欄位</strong>。此處的報名題目設定不會被使用。
+          ℹ️ 此活動已啟用「自由刷卡模式」，學員刷卡後<strong>直接記錄到場，不會顯示任何欄位</strong>。此處的報名欄位設定不會被使用。
         </div>
       )}
       {event?.multi_session && (
         <div className="bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 text-sm text-amber-800">
-          ⚠️ 此活動已啟用「多場次報名」，前台刷卡時會<strong>直接進入場次選擇</strong>，不會顯示這裡的報名題目。<br />
-          請改在「活動設定」→「④ 法會與功德主」→「場次子題目」設定午齋、停車等子問題。
+          ⚠️ 此活動已啟用「多場次報名」，前台刷卡時會<strong>直接進入場次選擇</strong>，不會顯示這裡的報名欄位。<br />
+          請改在「活動設定」→「④ 法會與功德主」→「場次子欄位」設定午齋、停車等子問題。
         </div>
       )}
       {showPreview ? (

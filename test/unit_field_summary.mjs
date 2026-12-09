@@ -22,7 +22,7 @@ const all = [identity, role, lunch, parking]
 
 // ── 題型標籤 ──
 test('題型標籤：8 種題型都是白話，不出現 radio、boolean 等代碼', () => {
-  const expect = { radio: '單選題', checkbox: '複選題', boolean: '打勾', text: '填文字', plate: '車牌號碼', date: '日期', time: '時間', datetime: '日期＋時間' }
+  const expect = { radio: '單選', checkbox: '複選', boolean: '打勾', text: '填文字', plate: '車牌號碼', date: '日期', time: '時間', datetime: '日期＋時間' }
   for (const t of FIELD_TYPES) {
     assert.equal(fieldSummary({ field_type: t }).typeLabel, expect[t])
     assert.doesNotMatch(FIELD_TYPE_LABEL[t], /[a-z]/)
@@ -92,7 +92,7 @@ test('選項：單選／複選沒有選項 → 還沒有選項；其他題型 �
 test('fieldSummary：四個欄位一次回傳', () => {
   assert.deepEqual(
     fieldSummary({ field_type: 'radio', required: false, options: ['是', '否'], show_if: { identity: '義工' } }, all),
-    { typeLabel: '單選題', required: false, conditionText: '只有義工看到', optionsText: '是／否' },
+    { typeLabel: '單選', required: false, conditionText: '只有義工看到', optionsText: '是／否' },
   )
 })
 

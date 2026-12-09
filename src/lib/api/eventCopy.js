@@ -52,7 +52,7 @@ export async function copyEventAsNew(sourceEventId, { name, date_start, date_end
   const fields = (fRes.data || []).map(f => stripChildRow(f, newId))
   if (fields.length > 0) {
     const { error } = await supabase.from('event_fields').insert(fields)
-    if (error) return rollback('報名題目', error.message)
+    if (error) return rollback('報名欄位', error.message)
   }
 
   // ── 4. 場次（日期平移）＋舊→新 session_id 對照表 ──
@@ -77,7 +77,7 @@ export async function copyEventAsNew(sourceEventId, { name, date_start, date_end
   })
   if (sessionFields.length > 0) {
     const { error } = await supabase.from('event_session_fields').insert(sessionFields)
-    if (error) return rollback('場次子題目', error.message)
+    if (error) return rollback('場次子欄位', error.message)
   }
 
   // ── 6. 功德主欄位 ──

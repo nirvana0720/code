@@ -5,8 +5,8 @@ export const FIELD_TYPES = [
 
 // 題型白話名稱（目前只有報名題目編輯畫面使用）
 export const FIELD_TYPE_LABEL = {
-  radio:    '單選題',
-  checkbox: '複選題',
+  radio:    '單選',
+  checkbox: '複選',
   boolean:  '打勾',
   text:     '填文字',
   plate:    '車牌號碼',
@@ -17,8 +17,8 @@ export const FIELD_TYPE_LABEL = {
 
 // 題型按鈕（依畫面上的排列順序）：label＝按鈕名稱、hint＝按鈕下方的小例子
 export const FIELD_TYPE_CHOICES = [
-  { type: 'radio',    label: '單選題',     hint: '選一個' },
-  { type: 'checkbox', label: '複選題',     hint: '可選多個' },
+  { type: 'radio',    label: '單選',       hint: '選一個' },
+  { type: 'checkbox', label: '複選',       hint: '可選多個' },
   { type: 'boolean',  label: '打勾',       hint: '例：是否掛單' },
   { type: 'text',     label: '填文字',     hint: '例：備註' },
   { type: 'plate',    label: '車牌號碼',   hint: '自動轉大寫' },

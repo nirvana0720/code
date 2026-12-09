@@ -86,9 +86,9 @@ export default function SessionFieldsEditor({
   value,
   onChange,
   onCommit,                  // 若未提供則 fallback 用 onChange
-  heading = '📋 場次子題目',
+  heading = '📋 場次子欄位',
   description = '學員勾選任一場次時，下方會出現的問題（例：午齋、停車）。可以指定只在某些時段或某些場次出現。',
-  emptyHint = '還沒有場次子題目，點下方「＋ 新增一題」開始設定',
+  emptyHint = '還沒有場次子欄位，點下方「＋ 新增欄位」開始設定',
   statusSlot = null,         // 父元件想顯示 saving 狀態時塞進這個位置（右上角）
   sessions = [],              // 該活動實際場次陣列（含 session_id/date/time_period/dharma_name），有值才提供「只在某些場次」
 }) {
@@ -181,7 +181,7 @@ export default function SessionFieldsEditor({
         onClick={addField}
         className="mt-3 text-sm text-emerald-700 hover:text-emerald-900 hover:bg-emerald-100 px-3 py-1.5 rounded-lg transition-colors"
       >
-        ＋ 新增一題
+        ＋ 新增欄位
       </button>
     </div>
   )
@@ -202,7 +202,7 @@ function SessionFieldSummaryRow({ index, field, sessions, expanded, isFirst, isL
         className="flex-1 min-w-0 flex items-center gap-1.5 flex-wrap text-left">
         <span className="text-sm text-gray-400 w-5 text-right shrink-0">{index + 1}.</span>
         <span className={`text-sm font-medium mr-1 ${field.field_label ? 'text-gray-800' : 'text-gray-400'}`}>
-          {field.field_label || '（還沒寫題目）'}
+          {field.field_label || '（還沒填欄位名稱）'}
         </span>
         <span className="text-xs px-2 py-0.5 rounded-full whitespace-nowrap bg-blue-50 text-blue-700 border border-blue-200">{s.typeLabel}</span>
         {s.required && <span className="text-xs px-2 py-0.5 rounded-full whitespace-nowrap bg-red-50 text-red-600 border border-red-200">必填</span>}
@@ -266,7 +266,7 @@ function SessionFieldEditor({ field: f, fields, sessions, updateField, commitFie
   return (
     <div className="p-3 sm:p-4 space-y-4">
       <div>
-        <label className="block text-sm font-medium text-gray-600 mb-1">題目</label>
+        <label className="block text-sm font-medium text-gray-600 mb-1">欄位名稱</label>
         <input
           value={f.field_label}
           onChange={e => {
@@ -284,7 +284,7 @@ function SessionFieldEditor({ field: f, fields, sessions, updateField, commitFie
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-600 mb-1">題型</label>
+        <label className="block text-sm font-medium text-gray-600 mb-1">欄位類型</label>
         <div className="grid grid-cols-3 gap-2 max-w-md">
           {TYPE_CHOICES.map(c => {
             const active = f.field_type === c.type
@@ -343,7 +343,7 @@ function SessionFieldEditor({ field: f, fields, sessions, updateField, commitFie
 
       <div className="bg-purple-50/50 border border-purple-100 rounded-lg px-3 py-2.5 space-y-2">
         <div className="flex items-center gap-2 flex-wrap text-sm text-gray-700">
-          <span>這題在哪些場次出現？</span>
+          <span>這個欄位在哪些場次出現？</span>
           <select value={mode} onChange={e => changeMode(e.target.value)}
             className="border border-gray-300 rounded-lg px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-400">
             <option value="all">所有場次</option>
@@ -385,7 +385,7 @@ function SessionFieldEditor({ field: f, fields, sessions, updateField, commitFie
         <div className="px-3 pb-3 pt-1 space-y-3">
           <div>
             <label className="block text-xs font-medium text-gray-500 mb-1">
-              題目代號<span className="text-gray-400 font-normal ml-1">（自動填入，通常不需更改）</span>
+              欄位代號<span className="text-gray-400 font-normal ml-1">（自動填入，通常不需更改）</span>
             </label>
             <input
               value={f.field_key}
@@ -397,7 +397,7 @@ function SessionFieldEditor({ field: f, fields, sessions, updateField, commitFie
           </div>
           <div>
             <label className="block text-xs font-medium text-gray-500 mb-1">
-              看板統計用途<span className="text-gray-400 font-normal ml-1">（推動看板用；不確定就留「一般題目」）</span>
+              看板統計用途<span className="text-gray-400 font-normal ml-1">（推動看板用；不確定就留「一般欄位」）</span>
             </label>
             <select
               value={f.dashboard_role || ''}
@@ -433,7 +433,7 @@ function SessionFieldEditor({ field: f, fields, sessions, updateField, commitFie
       <div className="flex justify-end">
         <button type="button" onClick={onRemove}
           className="text-red-500 hover:text-red-700 hover:bg-red-50 text-sm px-3 py-1.5 rounded-lg border border-red-200 transition-colors">
-          🗑 刪除這題
+          🗑 刪除這個欄位
         </button>
       </div>
     </div>

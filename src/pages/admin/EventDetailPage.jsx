@@ -304,6 +304,23 @@ export default function EventDetailPage() {
 
   useEffect(() => { load() }, [load])
 
+  // 分頁順序照回山送 CTIS 的流程；CTIS 批次報名、山上資料匯入只有外出活動（mountain）才顯示
+  const isMountainEvent = event?.event_type === 'mountain'
+  const visibleTabs = [
+    { key: 'info',          label: '活動設定',                           adminOnly: true  },
+    { key: 'ctis',          label: '📤 CTIS 批次報名',                   adminOnly: true,  mountainOnly: true },
+    { key: 'fields',        label: `報名欄位（${fields.length}）`,        adminOnly: true  },
+    { key: 'registrations', label: `報名名單（${registrations.length}）`, adminOnly: false },
+    { key: 'mountain',      label: '🏯 山上資料匯入',                    adminOnly: true,  mountainOnly: true },
+  ].filter(t => (!t.adminOnly || isAdmin) && (!t.mountainOnly || isMountainEvent))
+
+  // 停在不顯示的分頁（例如活動改成精舍活動並儲存後）→ 自動回到活動設定，不留空白內容
+  const visibleTabKeys = visibleTabs.map(t => t.key).join(',')
+  useEffect(() => {
+    if (!event) return
+    if (!visibleTabKeys.split(',').includes(tab)) setTab(isAdmin ? 'info' : 'registrations')
+  }, [event, tab, isAdmin, visibleTabKeys])
+
   // 搜尋過濾（依姓名／學員編號／班級／答案內容）
   const searchedRegistrations = (() => {
     const q = listSearch.trim().toLowerCase()
@@ -487,7 +504,7 @@ export default function EventDetailPage() {
     setSaving(true)
     const { success, error } = await saveEventFields(id, fields)
     setSaving(false)
-    const msg = success ? '✅ 題目已儲存' : `❌ 儲存失敗：${error}`
+    const msg = success ? '✅ 欄位已儲存' : `❌ 儲存失敗：${error}`
     setSaveMsg(msg)
     if (success) setTimeout(() => setSaveMsg(''), 3000)
   }
@@ -684,7 +701,7 @@ export default function EventDetailPage() {
           <p>已從「{copyInfo.copiedFrom}」複製建立，請檢查設定後改為進行中</p>
           {copyInfo.droppedRefs?.length > 0 && (
             <p className="text-xs text-amber-700">
-              ⚠️ 有 {copyInfo.droppedRefs.length} 個場次子題目的「只在某些場次」設定對不到新場次，已移除：
+              ⚠️ 有 {copyInfo.droppedRefs.length} 個場次子欄位的「只在某些場次」設定對不到新場次，已移除：
               {[...new Set(copyInfo.droppedRefs.map(r => r.field_key))].join('、')}
             </p>
           )}
@@ -742,13 +759,7 @@ export default function EventDetailPage() {
 
       {/* Tab 切換 */}
       <div className="flex gap-1 border-b border-gray-200 mb-6">
-        {[
-          { key: 'info',          label: '活動設定',                   adminOnly: true  },
-          { key: 'fields',        label: `報名題目（${fields.length}）`, adminOnly: true  },
-          { key: 'registrations', label: `報名名單（${registrations.length}）`, adminOnly: false },
-          { key: 'mountain',      label: '🏯 山上資料匯入',                   adminOnly: true  },
-          { key: 'ctis',          label: '📤 CTIS 批次報名',                  adminOnly: true  },
-        ].filter(t => !t.adminOnly || isAdmin).map(t => (
+        {visibleTabs.map(t => (
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
@@ -879,10 +890,10 @@ export default function EventDetailPage() {
       )}
 
       {/* ── Tab: 山上資料匯入 ── */}
-      {tab === 'mountain' && (
+      {tab === 'mountain' && isAdmin && isMountainEvent && (
         <MountainDataTab eventId={id} registrations={registrations} onImported={load} />
       )}
-      {tab === 'ctis' && isAdmin && <CtisExportTab event={event} registrationCount={registrations.length} onFieldsChanged={load} />}
+      {tab === 'ctis' && isAdmin && isMountainEvent && <CtisExportTab event={event} registrationCount={registrations.length} onFieldsChanged={load} />}
     </AdminLayout>
   )
 }

@@ -22,7 +22,7 @@ const sessions = [
 ]
 
 test('題型：三種都是白話（單選題、打勾、填文字），不出現 radio／boolean／text', () => {
-  assert.deepEqual(SESSION_FIELD_TYPES.map(t => sessionFieldSummary({ field_type: t }).typeLabel), ['單選題', '打勾', '填文字'])
+  assert.deepEqual(SESSION_FIELD_TYPES.map(t => sessionFieldSummary({ field_type: t }).typeLabel), ['單選', '打勾', '填文字'])
   for (const t of SESSION_FIELD_TYPES) assert.doesNotMatch(FIELD_TYPE_LABEL[t], /[a-z]/)
 })
 test('必填：沒設定視為必填；true／false 照填', () => {
@@ -71,16 +71,16 @@ test('sessionShortLabel：沒有日期時用時段', () => {
 // ── 儲存前檢查與清洗 ──
 const ok = { field_label: '午齋', field_key: 'lunch', field_type: 'radio', options: ['要'] }
 test('檢查：沒有題目 → 白話訊息', () => {
-  assert.equal(validateSessionFields([{ ...ok, field_label: ' ' }]).msg, '⚠️ 請填寫每一題的題目')
+  assert.equal(validateSessionFields([{ ...ok, field_label: ' ' }]).msg, '⚠️ 請填寫每個欄位的名稱')
 })
 test('檢查：沒有題目代號 → 提醒在進階設定裡', () => {
-  assert.equal(validateSessionFields([{ ...ok, field_key: '' }]).msg, '⚠️ 請填寫每一題的題目代號（在進階設定裡）')
+  assert.equal(validateSessionFields([{ ...ok, field_key: '' }]).msg, '⚠️ 請填寫每個欄位的欄位代號（在進階設定裡）')
 })
 test('檢查：單選題沒有選項', () => {
-  assert.equal(validateSessionFields([{ ...ok, options: ['', ' '] }]).msg, '⚠️ 「午齋」是單選題，請至少設定一個選項')
+  assert.equal(validateSessionFields([{ ...ok, options: ['', ' '] }]).msg, '⚠️ 「午齋」是單選，請至少設定一個選項')
 })
 test('檢查：題目代號重複', () => {
-  assert.equal(validateSessionFields([ok, { ...ok, field_label: '午齋2' }]).msg, '⚠️ 題目代號「lunch」重複了，請到進階設定修改')
+  assert.equal(validateSessionFields([ok, { ...ok, field_label: '午齋2' }]).msg, '⚠️ 欄位代號「lunch」重複了，請到進階設定修改')
 })
 test('檢查：合格 → ok；打勾、填文字不需要選項', () => {
   assert.deepEqual(validateSessionFields([ok, { field_label: '停車', field_key: 'p', field_type: 'boolean', options: [] }]), { ok: true })

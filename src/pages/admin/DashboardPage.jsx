@@ -8,6 +8,10 @@ import DashboardView from '../../components/dashboard/DashboardView'
 import ShareLinkPanel from '../../components/dashboard/ShareLinkPanel'
 import { getAllEvents, getAdminDashboard } from '../../lib/supabase'
 import { exportDashboardStats } from '../../lib/dashboard/exportStats'
+import { buildEventMenu, needsShowOlder, defaultEventId } from '../../lib/dashboard/eventMenu'
+
+// 選單最後一項「顯示／收起更早的活動」的值：只切換顯示，不會被當成選中的活動
+const TOGGLE_OLDER = '__toggle_older__'
 
 // 台北時間 HH:mm
 const hhmm = d => new Intl.DateTimeFormat('zh-TW', {
@@ -51,6 +55,8 @@ export default function DashboardPage() {
   const [error, setError] = useState(false)
   const [fetchedAt, setFetchedAt] = useState(null)
   const reqId = useRef(0)
+  // 是否展開「更早的活動」（今年以前與已封存）；只存在這次打開頁面期間
+  const [showOlder, setShowOlder] = useState(false)
 
   const loadEvents = useCallback(async () => {
     setEventsLoading(true)
@@ -63,12 +69,17 @@ export default function DashboardPage() {
 
   useEffect(() => { loadEvents() }, [loadEvents])
 
-  // 網址沒帶活動：預設選第一個「進行中」的活動（沒有就選清單第一個）
+  // 網址沒帶活動：預設選第一個「進行中」的活動（沒有就選清單第一個）；只從平常顯示的活動裡挑，平常顯示是空的才從全部挑
   useEffect(() => {
     if (eventId || !events.length) return
-    const first = events.find(e => e.status === 'active' && !e.archived_at) || events[0]
-    setSearchParams({ event: first.event_id }, { replace: true })
+    const first = defaultEventId(events, new Date())
+    if (first) setSearchParams({ event: first }, { replace: true })
   }, [eventId, events, setSearchParams])
+
+  // 網址帶的活動是平常收起來的那種（例如從舊活動按「看推動狀況」進來）→ 自動展開
+  useEffect(() => {
+    if (needsShowOlder(events, eventId, new Date())) setShowOlder(true)
+  }, [events, eventId])
 
   const loadData = useCallback(async () => {
     if (!eventId) return
@@ -86,6 +97,14 @@ export default function DashboardPage() {
   useEffect(() => { setData(null); loadData() }, [loadData])
 
   const selected = useMemo(() => events.find(e => e.event_id === eventId) || null, [events, eventId])
+  // 依民國年分組的選單（「今年」每次畫面更新時用台灣時區的今天重算，跨年自動換）
+  const menu = buildEventMenu(events, { today: new Date(), showOlder, keepEventId: eventId })
+  const olderTotal = showOlder ? buildEventMenu(events, { today: new Date(), showOlder: false }).hiddenCount : menu.hiddenCount
+
+  function handleSelect(value) {
+    if (value === TOGGLE_OLDER) { setShowOlder(v => !v); return } // 不改網址、不重新讀資料
+    setSearchParams({ event: value }, { replace: true })
+  }
 
   function handleExport() {
     try {
@@ -109,13 +128,22 @@ export default function DashboardPage() {
             <select
               value={eventId}
               disabled={eventsLoading}
-              onChange={e => setSearchParams({ event: e.target.value }, { replace: true })}
+              onChange={e => handleSelect(e.target.value)}
               className="flex-1 min-w-[16rem] max-w-xl border border-gray-300 rounded-lg px-3 py-2 text-base bg-white focus:outline-none focus:ring-2 focus:ring-amber-400"
             >
               {eventsLoading && <option value="">讀取活動中…</option>}
               {!eventsLoading && !events.length && <option value="">沒有可看的活動</option>}
               {eventId && !selected && !eventsLoading && <option value={eventId}>（此活動不在清單中）</option>}
-              {events.map(e => <option key={e.event_id} value={e.event_id}>{eventLabel(e)}</option>)}
+              {menu.groups.map(g => (
+                <optgroup key={g.label} label={g.label}>
+                  {g.events.map(e => <option key={e.event_id} value={e.event_id}>{eventLabel(e)}</option>)}
+                </optgroup>
+              ))}
+              {!eventsLoading && olderTotal > 0 && (
+                <option value={TOGGLE_OLDER}>
+                  {showOlder ? '－ 收起更早的活動' : `＋ 顯示更早的活動（共 ${menu.hiddenCount} 場）`}
+                </option>
+              )}
             </select>
             <button type="button" onClick={loadData} disabled={!eventId || loading}
               className="border border-gray-300 bg-white hover:bg-gray-50 text-sm font-medium px-4 py-2 rounded-lg disabled:opacity-50">

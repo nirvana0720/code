@@ -173,7 +173,7 @@ export default function EditRegistrationModal({
                     {s.dharma_name && <span className="text-gray-500 font-normal ml-2">{s.dharma_name}</span>}
                   </p>
                   {fieldsHere.length === 0 ? (
-                    <p className="text-xs text-gray-400">此場次無可編輯子欄位</p>
+                    <p className="text-xs text-gray-400">此場次沒有可編輯的子題目</p>
                   ) : (
                     <DynamicForm
                       fields={fieldsHere}

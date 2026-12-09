@@ -3,7 +3,7 @@
 import { patchMeta } from '../../lib/fields/optionMeta'
 
 // 看板統計用途（原「看板角色」）；value 是存進資料庫的值，不能改
-const DASHBOARD_ROLES = [
+export const DASHBOARD_ROLES = [
   { value: '',             label: '一般題目（不特別統計）' },
   { value: 'identity',     label: '統計身分別人數' },
   { value: 'lunch_total',  label: '統計午齋份數' },
@@ -11,7 +11,7 @@ const DASHBOARD_ROLES = [
 ]
 
 // 停車車種：每個選項代表的車種
-const PARKING_KINDS = [
+export const PARKING_KINDS = [
   { value: '',           label: '—' },
   { value: 'motorcycle', label: '機車' },
   { value: 'car',        label: '汽車' },

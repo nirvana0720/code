@@ -1,4 +1,4 @@
-// 職責單一：純邏輯單元測試（unit_slot_logic.mjs、unit_approval_match.mjs、unit_approval_pdf.mjs、unit_auto_lock_time.mjs、unit_roster_cleanup.mjs、unit_car_change_alerts.mjs、unit_student_id.mjs、unit_student_delete.mjs、unit_event_retention.mjs、unit_event_copy.mjs、unit_dashboard_stats.mjs、unit_class_leaders.mjs、unit_leader_panel.mjs、unit_donor_page_mode.mjs、unit_donor_message.mjs、unit_ctis.mjs、unit_ctis_preview.mjs、unit_admin_home.mjs）的執行入口（把 --experimental-loader 換成官方建議的
+// 職責單一：純邏輯單元測試（unit_slot_logic.mjs、unit_approval_match.mjs、unit_approval_pdf.mjs、unit_auto_lock_time.mjs、unit_roster_cleanup.mjs、unit_car_change_alerts.mjs、unit_student_id.mjs、unit_student_delete.mjs、unit_event_retention.mjs、unit_event_copy.mjs、unit_dashboard_stats.mjs、unit_class_leaders.mjs、unit_leader_panel.mjs、unit_donor_page_mode.mjs、unit_donor_message.mjs、unit_ctis.mjs、unit_ctis_preview.mjs、unit_admin_home.mjs、unit_field_summary.mjs）的執行入口（把 --experimental-loader 換成官方建議的
 // register() 寫法，避免每次跑都印一段 ExperimentalWarning）。
 // 執行：node test/run_unit.mjs（或雙擊 run_unit.bat）
 import { register } from 'node:module'
@@ -40,3 +40,5 @@ console.log('')
 await import('./unit_ctis_preview.mjs')
 console.log('')
 await import('./unit_admin_home.mjs')
+console.log('')
+await import('./unit_field_summary.mjs')

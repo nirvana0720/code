@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import AdminLayout from '../../components/AdminLayout'
-import FieldRow from '../../components/FieldRow'
+import EventFieldsTab from '../../components/fields/EventFieldsTab'
 import { useAuth } from '../../lib/auth'
 import { getDonorPageMode, normalizeDonorFlags } from '../../lib/donors/donorPageMode'
 import {
@@ -30,7 +30,6 @@ import {
   syncAttendDatesField,
   syncTimeSlotFields,
   cleanupOppositeMultiDayFields,
-  applyTemplateCtisColumns,
 } from '../../lib/supabase'
 import {
   sessionFieldsForPeriod,
@@ -45,7 +44,6 @@ import GuestRegistrationModal from '../../components/GuestRegistrationModal'
 import StudentRegistrationModal from '../../components/StudentRegistrationModal'
 import QrCodeModal from '../../components/QrCodeModal'
 import BatchPrintModal from '../../components/BatchPrintModal'
-import SaveAsTemplateButton from '../../components/SaveAsTemplateButton'
 import { purgedNoticeText } from '../../lib/eventRetention'
 
 import {
@@ -194,22 +192,8 @@ export default function EventDetailPage() {
     }
   }
 
-  // 欄位拖曳排序
-  const [dragIndex, setDragIndex] = useState(null)
-  const [dragOverIndex, setDragOverIndex] = useState(null)
-
   // 模板（從 Supabase 動態讀取）
   const [templates, setTemplates] = useState([])
-
-  function handleFieldDrop(toIndex) {
-    if (dragIndex === null || dragIndex === toIndex) { setDragIndex(null); return }
-    const next = [...fields]
-    const [moved] = next.splice(dragIndex, 1)
-    next.splice(toIndex, 0, moved)
-    setFields(next)
-    setDragIndex(null)
-    setDragOverIndex(null)
-  }
 
   // 訪客報名 modal
   const [guestModal, setGuestModal] = useState(false)
@@ -577,19 +561,6 @@ export default function EventDetailPage() {
     setChanges(newChanges)
   }
 
-  function addField() {
-    setFields(prev => [...prev, {
-      field_key: '',
-      field_label: '',
-      field_type: 'radio',
-      options: [],
-      show_if: null,
-      required: true,
-      dashboard_role: null,
-      option_meta: null,
-    }])
-  }
-
   // ── 異動追蹤計算值 ──────────────────────────────────────────
   const lastExported = event?.last_exported_at ? new Date(event.last_exported_at) : null
 
@@ -812,78 +783,19 @@ export default function EventDetailPage() {
         />
       )}
 
-      {/* ── Tab: 動態欄位 ── */}
+      {/* ── Tab: 報名題目（程式內部仍叫 fields）── */}
       {tab === 'fields' && (
-        <div className="space-y-4">
-          {event?.walkin_mode && (
-            <div className="bg-teal-50 border border-teal-300 rounded-xl px-4 py-3 text-sm text-teal-800">
-              ℹ️ 此活動已啟用「自由刷卡模式」，學員刷卡後<strong>直接記錄到場，不會顯示任何欄位</strong>。此處的報名題目設定不會被使用。
-            </div>
-          )}
-          {event?.multi_session && (
-            <div className="bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 text-sm text-amber-800">
-              ⚠️ 此活動已啟用「多場次報名」，前台刷卡時會<strong>直接進入場次選擇</strong>，不會顯示這裡的報名題目。<br />
-              請改在「活動設定」→「場次設定」→「場次共用子欄位」設定午齋、停車等子問題。
-            </div>
-          )}
-          {fields.length === 0 && (
-            <p className="text-gray-400 text-sm text-center py-6">還沒有報名題目，點下方按鈕新增</p>
-          )}
-          {fields.map((f, i) => (
-            <FieldRow
-              key={i}
-              index={i}
-              field={f}
-              allFields={fields.filter((_, j) => j !== i)}
-              onChange={updated => setFields(prev => prev.map((x, j) => j === i ? updated : x))}
-              onRemove={() => setFields(prev => prev.filter((_, j) => j !== i))}
-              onDragStart={setDragIndex}
-              onDragOver={setDragOverIndex}
-              onDrop={handleFieldDrop}
-              isDragOver={dragOverIndex === i}
-            />
-          ))}
-          <div className="flex flex-wrap gap-3 pt-2">
-            <button
-              onClick={addField}
-              className="border border-dashed border-amber-400 text-amber-700 hover:bg-amber-50 text-sm px-4 py-2 rounded-lg transition-colors"
-            >
-              ＋ 新增一題
-            </button>
-            <SaveAsTemplateButton
-              eventId={id}
-              eventName={event.name}
-              multiSession={!!event.multi_session}
-              fields={fields}
-              setSaveMsg={setSaveMsg}
-              onSaved={async () => {
-                const { templates: t } = await getTemplates()
-                setTemplates(t || [])
-              }}
-            />
-            {templates.map(tmpl => (
-              <button
-                key={tmpl.template_id}
-                onClick={() => {
-                  if (fields.length === 0 || window.confirm(`套用「${tmpl.name}」後，目前設定的欄位將全部被取代。確定要繼續嗎？`)) {
-                    setFields((tmpl.fields || []).map(f => ({ ...f })))
-                    if (tmpl.ctis_columns?.length) applyTemplateCtisColumns(id, tmpl.ctis_columns)
-                  }
-                }}
-                className="border border-dashed border-gray-300 text-gray-500 hover:bg-gray-50 text-sm px-4 py-2 rounded-lg transition-colors"
-              >
-                📋 套用{tmpl.name}
-              </button>
-            ))}
-            <button
-              onClick={handleSaveFields}
-              disabled={saving}
-              className="bg-amber-700 hover:bg-amber-800 text-white text-sm font-medium px-5 py-2 rounded-lg transition-colors disabled:opacity-50 ml-auto"
-            >
-              {saving ? '儲存中…' : '儲存欄位'}
-            </button>
-          </div>
-        </div>
+        <EventFieldsTab
+          id={id}
+          event={event}
+          fields={fields}
+          setFields={setFields}
+          templates={templates}
+          setTemplates={setTemplates}
+          saving={saving}
+          onSave={handleSaveFields}
+          setSaveMsg={setSaveMsg}
+        />
       )}
 
       {/* ── Tab: 報名名單 ── */}

@@ -147,12 +147,12 @@ export default function EditStudentModal({ student, onClose, onSaved, onDeleted 
                 value={editForm.ctis_student_id}
                 disabled={!ctisLoaded}
                 onChange={e => setEditForm(f => ({ ...f, ctis_student_id: toHalfWidth(e.target.value).toUpperCase() }))}
-                placeholder={ctisLoaded ? '可留空；CTIS 匯出時用這個學編' : '讀取中…'}
+                placeholder={ctisLoaded ? '可留空；CTIS 批次報名時用這個學編' : '讀取中…'}
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:bg-gray-50"
               />
               {ctisCheck.error
                 ? <p className="text-xs text-red-500 mt-1">{ctisCheck.error}</p>
-                : <p className="text-xs text-gray-400 mt-1">非在籍學員在 CTIS 的學員編號；有填的話，CTIS 匯出就不用再手動報名</p>}
+                : <p className="text-xs text-gray-400 mt-1">非在籍學員在 CTIS 的學員編號；有填的話，CTIS 批次報名就不用再手動報名</p>}
             </div>
           )}
 

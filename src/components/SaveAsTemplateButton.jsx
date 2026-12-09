@@ -70,7 +70,7 @@ export default function SaveAsTemplateButton({ eventId, eventName, multiSession,
     setBusy(false)
     if (err) { setError(`存成範本失敗：${err}`); return }
 
-    setDone(`已存成範本，之後在任何活動的動態欄位頁按「📋 套用${trimmed}」即可使用`)
+    setDone(`已存成範本，之後在任何活動的報名題目頁按「📋 套用${trimmed}」即可使用`)
     onSaved?.()
   }
 

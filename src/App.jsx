@@ -1,7 +1,8 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { AuthProvider } from './lib/auth'
 import ProtectedRoute from './components/ProtectedRoute'
+import AdminHomeRedirect from './components/AdminHomeRedirect'
 
 import KioskPage from './pages/KioskPage'
 import LoginPage from './pages/admin/LoginPage'
@@ -42,7 +43,9 @@ export default function App() {
           <Route path="/admin/login" element={<LoginPage />} />
 
           {/* 後台：受保護頁面 */}
-          <Route path="/admin" element={<Navigate to="/admin/events" replace />} />
+          <Route path="/admin" element={
+            <ProtectedRoute><AdminHomeRedirect /></ProtectedRoute>
+          } />
           <Route path="/admin/events" element={
             <ProtectedRoute><EventsPage /></ProtectedRoute>
           } />

@@ -763,10 +763,10 @@ export default function EventDetailPage() {
       <div className="flex gap-1 border-b border-gray-200 mb-6">
         {[
           { key: 'info',          label: '活動設定',                   adminOnly: true  },
-          { key: 'fields',        label: `動態欄位（${fields.length}）`, adminOnly: true  },
+          { key: 'fields',        label: `報名題目（${fields.length}）`, adminOnly: true  },
           { key: 'registrations', label: `報名名單（${registrations.length}）`, adminOnly: false },
           { key: 'mountain',      label: '🏯 山上資料匯入',                   adminOnly: true  },
-          { key: 'ctis',          label: '📤 CTIS 匯出',                      adminOnly: true  },
+          { key: 'ctis',          label: '📤 CTIS 批次報名',                  adminOnly: true  },
         ].filter(t => !t.adminOnly || isAdmin).map(t => (
           <button
             key={t.key}
@@ -817,17 +817,17 @@ export default function EventDetailPage() {
         <div className="space-y-4">
           {event?.walkin_mode && (
             <div className="bg-teal-50 border border-teal-300 rounded-xl px-4 py-3 text-sm text-teal-800">
-              ℹ️ 此活動已啟用「自由刷卡模式」，學員刷卡後<strong>直接記錄到場，不會顯示任何欄位</strong>。此處的動態欄位設定不會被使用。
+              ℹ️ 此活動已啟用「自由刷卡模式」，學員刷卡後<strong>直接記錄到場，不會顯示任何欄位</strong>。此處的報名題目設定不會被使用。
             </div>
           )}
           {event?.multi_session && (
             <div className="bg-amber-50 border border-amber-300 rounded-xl px-4 py-3 text-sm text-amber-800">
-              ⚠️ 此活動已啟用「多場次報名」，前台刷卡時會<strong>直接進入場次選擇</strong>，不會顯示這裡的動態欄位。<br />
+              ⚠️ 此活動已啟用「多場次報名」，前台刷卡時會<strong>直接進入場次選擇</strong>，不會顯示這裡的報名題目。<br />
               請改在「活動設定」→「場次設定」→「場次共用子欄位」設定午齋、停車等子問題。
             </div>
           )}
           {fields.length === 0 && (
-            <p className="text-gray-400 text-sm text-center py-6">尚無欄位，點下方按鈕新增</p>
+            <p className="text-gray-400 text-sm text-center py-6">還沒有報名題目，點下方按鈕新增</p>
           )}
           {fields.map((f, i) => (
             <FieldRow
@@ -848,7 +848,7 @@ export default function EventDetailPage() {
               onClick={addField}
               className="border border-dashed border-amber-400 text-amber-700 hover:bg-amber-50 text-sm px-4 py-2 rounded-lg transition-colors"
             >
-              ＋ 新增欄位
+              ＋ 新增一題
             </button>
             <SaveAsTemplateButton
               eventId={id}

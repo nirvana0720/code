@@ -26,7 +26,7 @@ function emptySettings(eventId) {
 export async function getCtisSettings(eventId) {
   const { data, error } = await supabase
     .from('event_ctis_settings').select('*').eq('event_id', eventId).maybeSingle()
-  if (error) return { settings: emptySettings(eventId), error: friendly(error, '讀取 CTIS 匯出設定失敗，請重新整理再試一次。') }
+  if (error) return { settings: emptySettings(eventId), error: friendly(error, '讀取 CTIS 批次報名設定失敗，請重新整理再試一次。') }
   if (!data) return { settings: emptySettings(eventId), error: null }
   return {
     settings: { ...data, columns: refreshColumnRules(data.columns || []), time_settings: withDefaultTimeSettings(data.time_settings) },
@@ -45,7 +45,7 @@ export async function saveCtisSettings(eventId, { template_name, columns, time_s
     include_rejected: !!include_rejected,
     updated_at: now,
   }, { onConflict: 'event_id' })
-  if (error) return { success: false, error: friendly(error, '儲存 CTIS 匯出設定失敗，請再試一次。') }
+  if (error) return { success: false, error: friendly(error, '儲存 CTIS 批次報名設定失敗，請再試一次。') }
 
   const memMap = new Map()
   for (const c of columns || []) {
@@ -258,7 +258,7 @@ export async function applyTemplateCtisColumns(eventId, ctisColumns) {
   if (!eventId || !Array.isArray(ctisColumns) || ctisColumns.length === 0) return { applied: false, error: null }
   const { data: existing, error: readErr } = await supabase
     .from('event_ctis_settings').select('event_id').eq('event_id', eventId).maybeSingle()
-  if (readErr) return { applied: false, error: friendly(readErr, '讀取 CTIS 匯出設定失敗，範本的 CTIS 欄位對應沒有帶入。') }
+  if (readErr) return { applied: false, error: friendly(readErr, '讀取 CTIS 批次報名設定失敗，範本的 CTIS 欄位對應沒有帶入。') }
   if (existing) return { applied: false, error: null }
   const { error } = await supabase.from('event_ctis_settings').insert({
     event_id: eventId,
@@ -268,6 +268,6 @@ export async function applyTemplateCtisColumns(eventId, ctisColumns) {
     updated_at: new Date().toISOString(),
   })
   if (error?.code === '23505') return { applied: false, error: null }
-  if (error) return { applied: false, error: friendly(error, '範本的 CTIS 欄位對應沒有帶入，請到「CTIS 匯出」分頁重新設定。') }
+  if (error) return { applied: false, error: friendly(error, '範本的 CTIS 欄位對應沒有帶入，請到「CTIS 批次報名」分頁重新設定。') }
   return { applied: true, error: null }
 }

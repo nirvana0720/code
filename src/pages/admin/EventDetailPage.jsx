@@ -80,6 +80,10 @@ export default function EventDetailPage() {
   const [saving, setSaving] = useState(false)
   const [saveMsg, setSaveMsg] = useState('')
   const [form, setForm] = useState({})
+  // 活動設定「有修改未儲存」的比對快照：載入後、儲存成功後各記一次
+  const [savedForm, setSavedForm] = useState(null)
+  const [savedVolunteerIds, setSavedVolunteerIds] = useState(null)
+  const [eventNames, setEventNames] = useState(() => new Map()) // 去年對照活動的名稱（摘要用）
   const [locking, setLocking] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
@@ -233,7 +237,9 @@ export default function EventDetailPage() {
     setEvent(ev)
     setVolunteers(v || [])
     setEventVolunteerIds(new Set(va || []))
-    setForm({
+    setSavedVolunteerIds(new Set(va || []))
+    setEventNames(new Map((events || []).map(e => [e.event_id, e.name])))
+    const loadedForm = {
       name: ev.name,
       date_start: ev.date_start ?? '',
       date_end: ev.date_end ?? '',
@@ -271,7 +277,9 @@ export default function EventDetailPage() {
       volunteer_open: !!ev.volunteer_open,
       related_links: ev.related_links ?? [],
       ...targetFieldsToForm(ev), // 推動看板：目標人數、義工配比、去年對照活動
-    })
+    }
+    setForm(loadedForm)
+    setSavedForm(loadedForm) // 「有修改未儲存」的比對快照（活動設定分區塊用）
     setFields(f)
     // 多場次：把 session_checkins 用 reg_id 分組掛到每筆 registration
     const ckByReg = new Map()
@@ -455,6 +463,8 @@ export default function EventDetailPage() {
     if (okAll) {
       setSaveMsg('✅ 已儲存（含義工存取設定）')
       setEvent(ev => ({ ...ev, ...form }))
+      setSavedForm(form) // 儲存成功：更新比對快照
+      setSavedVolunteerIds(new Set(eventVolunteerIds))
       if (form.multi_day_transport && form.date_start && form.date_end) {
         await cleanupOppositeMultiDayFields(id, form.multi_slot_transport)
         if (form.multi_slot_transport) {
@@ -780,6 +790,10 @@ export default function EventDetailPage() {
           sessions={sessions}
           setSessions={setSessions}
           setSessionTab={setSessionTab}
+          savedForm={savedForm}
+          setSavedForm={setSavedForm}
+          savedVolunteerIds={savedVolunteerIds}
+          eventNames={eventNames}
         />
       )}
 

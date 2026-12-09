@@ -75,7 +75,7 @@ export default function EventFieldsTab({
           disabled={saving}
           className="bg-amber-700 hover:bg-amber-800 text-white text-sm font-medium px-5 py-2 rounded-lg transition-colors disabled:opacity-50 ml-auto"
         >
-          {saving ? '儲存中…' : '儲存欄位'}
+          {saving ? '儲存中…' : '儲存題目'}
         </button>
       </div>
     </div>

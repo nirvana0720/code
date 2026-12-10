@@ -1247,7 +1247,7 @@ export default function EventsPage() {
               {/* 義工存取設定 */}
               {volunteers.length > 0 && (
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">👤 義工存取設定</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">👤 開放義工帳號</label>
                   <p className="text-xs text-gray-400 mb-2">勾選的義工，每次自動建立活動後即可直接登入後台協助刷卡。</p>
                   <div className="space-y-1 border border-gray-200 rounded-lg px-3 py-2 max-h-32 overflow-y-auto">
                     {volunteers.map(v => (

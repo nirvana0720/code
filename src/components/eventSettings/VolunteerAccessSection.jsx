@@ -1,4 +1,4 @@
-// 活動設定 ⑧ 義工可管理：勾選哪些義工帳號可以看這場活動的報名名單（隨「儲存設定」一起存）。
+// 活動設定 ⑧ 開放義工帳號：勾選哪些義工帳號可以看這場活動的報名名單（隨「儲存設定」一起存）。
 // （從 EventInfoTab.jsx 原樣搬出）
 
 /** 義工存取設定 */
@@ -8,12 +8,12 @@ export function VolunteerAccessFields({ volunteers, eventVolunteerIds, setEventV
       {/* 義工存取設定（勾選後請按頂部「💾 儲存設定」一併儲存） */}
       <div>
         <p className="text-xs text-gray-500 mb-3">
-          勾選的義工帳號登入後台後，即可看到此活動的報名名單。
+          勾選的義工帳號登入後台後，活動清單裡就會出現這場活動，可以看報名名單、幫忙報到；沒勾的帳號看不到這場活動。
           <span className="text-amber-600">修改後請按頂部「💾 儲存設定」一併儲存。</span>
         </p>
         {volunteers.length === 0 ? (
           <p className="text-sm text-gray-400 py-2">
-            尚無義工帳號紀錄。義工以義工帳號登入後台一次後，即會自動出現在此。
+            還沒有義工帳號。義工帳號要先請系統管理員建立，並用它登入後台一次，才會出現在這裡。
           </p>
         ) : (
           <div className="space-y-1">
@@ -47,7 +47,7 @@ export function VolunteerAccessFields({ volunteers, eventVolunteerIds, setEventV
   )
 }
 
-/** ⑧ 義工可管理區塊內容（勾選後隨儲存設定一起存） */
+/** ⑧ 開放義工帳號區塊內容（勾選後隨儲存設定一起存） */
 export default function VolunteerAccessSection(props) {
   return <VolunteerAccessFields {...props} />
 }

@@ -478,7 +478,7 @@ export default function EventDetailPage() {
     setSaving(false)
     const okAll = infoRes.success && volunteerRes.success
     if (okAll) {
-      setSaveMsg('✅ 已儲存（含義工存取設定）')
+      setSaveMsg('✅ 已儲存（含開放義工帳號）')
       setEvent(ev => ({ ...ev, ...form }))
       setSavedForm(form) // 儲存成功：更新比對快照
       setSavedVolunteerIds(new Set(eventVolunteerIds))

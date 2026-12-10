@@ -91,7 +91,7 @@ export async function copyEventAsNew(sourceEventId, { name, date_start, date_end
   const access = (vRes.data || []).map(v => ({ volunteer_id: v.volunteer_id, event_id: newId }))
   if (access.length > 0) {
     const { error } = await supabase.from('volunteer_event_access').insert(access)
-    if (error) return rollback('義工存取設定', error.message)
+    if (error) return rollback('開放義工帳號設定', error.message)
   }
 
   // ── 7-1. CTIS 匯出設定（時間設定裡的日期平移；不複製手改格）──

@@ -103,7 +103,7 @@ export default function ClassTable({ classTable, mode = 'admin', hasIdentity = t
           )}
         </tbody>
       </table>
-      <p className="text-xs text-gray-400 mt-2">同一位學員在兩班會各算一次，所以各班加起來可能比總報名人數多。點班名可展開各組。</p>
+      <p className="text-xs text-gray-400 mt-2"><span className="text-red-600">紅字</span>：參與率不到各班平均的一半，建議多關心。同一位學員在兩班會各算一次，所以各班加起來可能比總報名人數多。點班名可展開各組。</p>
     </div>
   )
 }

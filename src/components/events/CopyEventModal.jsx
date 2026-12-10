@@ -47,7 +47,7 @@ export default function CopyEventModal({ sourceEvent, showArchiveOption = true, 
       <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-5" onClick={e => e.stopPropagation()}>
         <p className="font-semibold text-gray-800 mb-1">📋 複製成新年度活動</p>
         <p className="text-xs text-gray-500 mb-4">
-          會複製活動設定、介紹與封面、報名欄位、場次（日期跟著平移）、功德主欄位、義工存取設定；不會複製報名名單、排車、坡務、功德主名單。新活動預設為「草稿」，檢查後請到活動設定改成進行中。
+          會複製活動設定、介紹與封面、報名欄位、場次（日期跟著平移）、功德主欄位、開放義工帳號設定；不會複製報名名單、排車、坡務、功德主名單。新活動預設為「草稿」，檢查後請到活動設定改成進行中。
         </p>
 
         <label className="block text-sm text-gray-600 mb-1">新活動名稱</label>

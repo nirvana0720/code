@@ -12,7 +12,7 @@ export const SECTION_TITLES = {
   intro: '活動介紹頁',
   target: '推動看板目標',
   chore: '福慧出坡',
-  volunteers: '義工可管理',
+  volunteers: '開放義工帳號',
   archive: '封存與刪除',
 }
 
@@ -21,7 +21,7 @@ export const DEFAULT_OPEN = ['basic', 'registration']
 
 /**
  * 每區塊自己管的 form 欄位（判斷「有修改未儲存」用）。
- * 義工可管理另外比對義工名單；封存與刪除都是按下立即生效，沒有要儲存的欄位。
+ * 開放義工帳號另外比對義工名單；封存與刪除都是按下立即生效，沒有要儲存的欄位。
  */
 export const SECTION_KEYS = {
   basic: ['name', 'date_start', 'date_end', 'location', 'event_type', 'status'],
@@ -151,7 +151,7 @@ export function sectionSummaries(form = {}, extras = {}) {
   else out.chore = [f.chore_am_work_time ? `上午 ${f.chore_am_work_time}` : '', f.chore_pm_work_time ? `下午 ${f.chore_pm_work_time}` : ''].filter(Boolean).join(SP)
 
   const n = extras.volunteerCount ?? 0
-  out.volunteers = n > 0 ? `${n} 位義工可以看這場活動` : '沒有指定義工'
+  out.volunteers = n > 0 ? `已開放給 ${n} 個義工帳號` : '還沒開放給任何義工帳號'
 
   out.archive = `目前狀態：${extras.archived ? '已封存' : '未封存'}`
 

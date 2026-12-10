@@ -105,8 +105,8 @@ test('⑦：啟用但沒填時間；只填上午', () => {
 
 // ── ⑧ ⑨ ──
 test('⑧：有／沒有義工', () => {
-  assert.equal(S({}, { volunteerCount: 2 }).volunteers, '2 位義工可以看這場活動')
-  assert.equal(S().volunteers, '沒有指定義工')
+  assert.equal(S({}, { volunteerCount: 2 }).volunteers, '已開放給 2 個義工帳號')
+  assert.equal(S().volunteers, '還沒開放給任何義工帳號')
 })
 test('⑨：封存狀態', () => {
   assert.equal(S().archive, '目前狀態：未封存')

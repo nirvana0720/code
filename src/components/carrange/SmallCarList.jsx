@@ -6,7 +6,7 @@ import CarChangeTag from './CarChangeTag'
 // 小車配對：司機/乘客自動配對群組＋孤兒乘客手動指定＋法師／提前出發／延後回程
 export default function SmallCarList({
   direction, finalSmallGroups, orphans, unassignedOrphans, orphanAssignments, setOrphanAssignments,
-  allMonks, smallCarMonks, unassignMonkAllCars, assignMonkToSmallCar,
+  allMonks, cars, smallCarMonks, unassignMonkAllCars, assignMonkToSmallCar,
   smallPreDeparts, smallLateReturns, toggleSmallPreDepart, toggleSmallLateReturn,
   handleSelectMainDriver, driverPickerBusy, smallOverrides, onMoveBackToLarge,
   dates, onMoveToBucket, bucketInfoByReg,
@@ -147,6 +147,12 @@ export default function SmallCarList({
                     )
                     const smallIdx = smallKey ? finalSmallGroups.findIndex(fg => fg.key === smallKey) : -1
                     const inOtherSmall = !!smallKey && smallKey !== g.key
+                    const largeIdx = (cars ?? []).findIndex(c => (c.monks ?? []).includes(monk.id))
+                    const inLarge = largeIdx >= 0
+                    const assignedElsewhere = inLarge || inOtherSmall
+                    const elsewhereLabel = inLarge
+                      ? (cars[largeIdx].car_name || `大車 ${largeIdx + 1}`)
+                      : (inOtherSmall ? `小車 ${smallIdx + 1}` : '')
                     return (
                       <button
                         key={monk.id}
@@ -154,17 +160,17 @@ export default function SmallCarList({
                           if (isHere) unassignMonkAllCars(monk.id)
                           else assignMonkToSmallCar(g.key, monk.id)
                         }}
-                        title={inOtherSmall ? `目前在小車 ${smallIdx + 1}，點選搬過來` : ''}
+                        title={assignedElsewhere ? `目前在 ${elsewhereLabel}，點選會搬過來` : ''}
                         className={`text-xs px-2 py-0.5 rounded-full border transition-colors ${
                           isHere
                             ? 'bg-purple-600 text-white border-purple-600'
-                            : inOtherSmall
+                            : assignedElsewhere
                             ? 'bg-gray-100 text-gray-400 border-gray-200 line-through hover:bg-purple-50 hover:text-purple-500 hover:border-purple-300 hover:no-underline'
                             : 'bg-white text-gray-600 border-gray-300 hover:border-purple-400 hover:text-purple-600'
                         }`}
                       >
                         {isHere && '✓ '}
-                        {inOtherSmall && `（小車 ${smallIdx + 1}）`}
+                        {assignedElsewhere && `（${elsewhereLabel}）`}
                         {monk.name}
                       </button>
                     )

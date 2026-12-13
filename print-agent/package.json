@@ -1,0 +1,24 @@
+{
+  "name": "puyi-print-agent",
+  "version": "1.0.0",
+  "private": true,
+  "description": "普宜精舍功德主報到出單機 - 本地印表代理程式",
+  "main": "src/server.js",
+  "bin": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "dependencies": {
+    "iconv-lite": "^0.6.3",
+    "pngjs": "^7.0.0",
+    "pureimage": "^0.4.20"
+  },
+  "devDependencies": {
+    "pkg": "^5.8.1"
+  },
+  "pkg": {
+    "targets": [
+      "node18-win-x64"
+    ]
+  }
+}

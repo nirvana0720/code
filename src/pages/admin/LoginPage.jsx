@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { signIn } from '../../lib/supabase'
 
 // 義工共用帳號的 email（隱藏在程式碼裡，義工只需輸入密碼）
-const VOLUNTEER_EMAIL = 'volunteer@puyi.reg'
+// 各分院可用環境變數 VITE_VOLUNTEER_EMAIL 改成自己的（例如 volunteer@puyinct.reg），沒設定時沿用普宜的
+const VOLUNTEER_EMAIL = import.meta.env.VITE_VOLUNTEER_EMAIL || 'volunteer@puyi.reg'
 
 export default function LoginPage() {
   const navigate = useNavigate()

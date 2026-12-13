@@ -949,7 +949,7 @@ export default function CarrangementDetailPage() {
             direction={direction} finalSmallGroups={finalSmallGroups} orphans={orphans}
             unassignedOrphans={unassignedOrphans} orphanAssignments={orphanAssignments}
             setOrphanAssignments={setOrphanAssignments}
-            allMonks={allMonks} smallCarMonks={smallCarMonksByDir[dirKey] ?? {}}
+            allMonks={allMonks} cars={cars} smallCarMonks={smallCarMonksByDir[dirKey] ?? {}}
             unassignMonkAllCars={unassignMonkAllCars} assignMonkToSmallCar={assignMonkToSmallCar}
             smallPreDeparts={smallPreDepartByDir[dirKey] ?? {}} smallLateReturns={smallLateReturnByDir[dirKey] ?? {}}
             toggleSmallPreDepart={toggleSmallPreDepart} toggleSmallLateReturn={toggleSmallLateReturn}

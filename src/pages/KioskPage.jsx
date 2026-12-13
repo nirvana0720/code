@@ -71,10 +71,10 @@ async function generateQRCardBlob({ svgId, name, eventName, eventDate, location 
   ctx.textAlign = 'center'
   const fontFamily = '"Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif'
 
-  // 頂部「普宜精舍」
+  // 頂部精舍名稱（讀 VITE_TEMPLE_NAME，字與字之間加空格，例如「普 宜 精 舍」）
   ctx.fillStyle = '#9ca3af'
   ctx.font = `600 26px ${fontFamily}`
-  ctx.fillText('普 宜 精 舍', W / 2, 70)
+  ctx.fillText([...(import.meta.env.VITE_TEMPLE_NAME || '普宜精舍')].join(' '), W / 2, 70)
   // 副標
   ctx.fillStyle = '#a78bfa'
   ctx.font = `18px ${fontFamily}`

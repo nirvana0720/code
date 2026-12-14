@@ -259,7 +259,10 @@ export default function CheckinPage() {
     if (!showIdentity) return ''
     const rid = res?.registrationId ?? res?.regId
     if (!rid) return ''
-    return identityOf(allRegs.find(r => r.registration_id === rid))
+    const reg = allRegs.find(r => r.registration_id === rid)
+    if (!reg) return ''
+    // 親友（訪客）報名沒有學員身分別答案時，直接標「親友」，不要空著
+    return identityOf(reg) || (!reg.student_id ? '親友' : '')
   }, [showIdentity, allRegs, identityOf])
 
   // 篩選清單
@@ -869,11 +872,11 @@ export default function CheckinPage() {
         </div>
       )}
 
-      {/* 頂列 */}
-      <div className="flex items-center gap-3 mb-6">
+      {/* 頂列：空間不夠時整個項目換到下一行，不把字拆成兩行 */}
+      <div className="flex items-center gap-x-3 gap-y-2 mb-6 flex-wrap">
         <Link
           to={`/admin/events/${id}`}
-          className="text-sm text-gray-500 hover:text-amber-700 transition-colors"
+          className="text-sm text-gray-500 hover:text-amber-700 transition-colors whitespace-nowrap"
         >
           ← 返回活動
         </Link>
@@ -886,10 +889,10 @@ export default function CheckinPage() {
         {/* 只有精舍法會才出單、才有功德主卡片；回山等其他活動不顯示這兩項（2026-12-08） */}
         {donorCheckinOn && (
           <>
-          <span className="text-xs text-gray-500">
+          <span className="text-xs text-gray-500 whitespace-nowrap">
             出單份數：<strong className="text-gray-700">{printCopies}</strong> 份
           </span>
-          <label className="flex items-center gap-1 text-xs text-gray-500">
+          <label className="flex items-center gap-1 text-xs text-gray-500 whitespace-nowrap">
             <input
               type="checkbox"
               checked={showDonorDetail}
@@ -902,7 +905,7 @@ export default function CheckinPage() {
         )}
         {/* 身分別按鈕：點下去開「手動搜尋」清單，只列該身分的人（已報到／未報到一目了然）；活動沒有身分別欄位就不顯示 */}
         {identityStats.length > 0 && (
-          <label className="flex items-center gap-1 text-xs text-gray-500">
+          <label className="flex items-center gap-1 text-xs text-gray-500 whitespace-nowrap">
             <input
               type="checkbox"
               checked={showIdentity}
@@ -919,7 +922,7 @@ export default function CheckinPage() {
                 key={it.value}
                 type="button"
                 onClick={() => { setIdentityFilter(it.value); setManualQuery(''); setManualOpen(true) }}
-                className="text-xs px-2.5 py-1 rounded-full border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 active:bg-amber-200 transition-colors"
+                className="text-xs px-2.5 py-1 rounded-full border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 active:bg-amber-200 transition-colors whitespace-nowrap"
                 title={`查看「${it.value}」的報到名單`}
               >
                 {it.value} <strong>{it.checked}</strong>/<strong>{it.total}</strong>
@@ -927,7 +930,7 @@ export default function CheckinPage() {
             ))}
           </div>
         )}
-        <span className="ml-auto text-sm text-gray-500 flex items-center gap-2 flex-wrap justify-end">
+        <span className="ml-auto text-sm text-gray-500 flex items-center gap-2 flex-wrap justify-end whitespace-nowrap">
           <span className="flex items-center gap-1">
             {isMulti && currentSessionId ? '本場次 ' : ''}已報到
             <strong className="text-amber-700 text-base">{stats.checkedIn}</strong>

@@ -112,6 +112,14 @@ export default function CheckinPage() {
   const [printCopies, setPrintCopies] = useState(1) // 本次列印份數（只影響這次，不寫回資料庫）
   const [showDonorDetail, setShowDonorDetail] = useState(false) // 功德主卡片：預設精簡徽章
   const [eventFields, setEventFields] = useState([]) // 報名欄位（找「身分別」欄位用）
+  // 刷卡結果是否顯示身分別（信眾／義工…）：不是每個精舍都需要，所以做成勾選；記在這台電腦的瀏覽器，下次開報到頁沿用
+  const [showIdentity, setShowIdentity] = useState(() => {
+    try { return localStorage.getItem('checkin_show_identity') === '1' } catch { return false }
+  })
+  function toggleShowIdentity(on) {
+    setShowIdentity(on)
+    try { localStorage.setItem('checkin_show_identity', on ? '1' : '0') } catch { /* 瀏覽器不給存就只在這次有效 */ }
+  }
   const [identityFilter, setIdentityFilter] = useState('') // 手動搜尋清單的身分別篩選（空字串＝全部）
 
   const [cameraOpen, setCameraOpen] = useState(false)
@@ -248,10 +256,11 @@ export default function CheckinPage() {
 
   // 刷卡結果卡片上的身分標籤（用報名編號對到報名清單；對不到就不顯示）
   const identityTagOf = useCallback(res => {
+    if (!showIdentity) return ''
     const rid = res?.registrationId ?? res?.regId
     if (!rid) return ''
     return identityOf(allRegs.find(r => r.registration_id === rid))
-  }, [allRegs, identityOf])
+  }, [showIdentity, allRegs, identityOf])
 
   // 篩選清單
   const filteredRegs = useMemo(() => {
@@ -892,6 +901,17 @@ export default function CheckinPage() {
           </>
         )}
         {/* 身分別按鈕：點下去開「手動搜尋」清單，只列該身分的人（已報到／未報到一目了然）；活動沒有身分別欄位就不顯示 */}
+        {identityStats.length > 0 && (
+          <label className="flex items-center gap-1 text-xs text-gray-500">
+            <input
+              type="checkbox"
+              checked={showIdentity}
+              onChange={e => toggleShowIdentity(e.target.checked)}
+              className="rounded border-gray-300 focus:ring-amber-300"
+            />
+            刷卡顯示身分別
+          </label>
+        )}
         {identityStats.length > 0 && (
           <div className="flex items-center gap-1.5 flex-wrap">
             {identityStats.map(it => (

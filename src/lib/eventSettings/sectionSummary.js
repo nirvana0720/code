@@ -2,7 +2,7 @@
 // 單元測試：test/unit_settings_summary.mjs
 
 /** 區塊順序（畫面、快速跳到都照這個） */
-export const SECTION_ORDER = ['basic', 'registration', 'transport', 'dharma', 'intro', 'target', 'chore', 'volunteers', 'archive']
+export const SECTION_ORDER = ['basic', 'intro', 'registration', 'transport', 'dharma', 'target', 'chore', 'volunteers', 'archive']
 
 export const SECTION_TITLES = {
   basic: '基本資料',

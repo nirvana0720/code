@@ -304,12 +304,12 @@ export default function EventDetailPage() {
 
   useEffect(() => { load() }, [load])
 
-  // 分頁順序照回山送 CTIS 的流程；CTIS 批次報名、山上資料匯入只有外出活動（mountain）才顯示
+  // 分頁順序照回山送 CTIS 的流程（先設好報名欄位，CTIS 批次報名的欄位對應才會正確）；CTIS 批次報名、山上資料匯入只有外出活動（mountain）才顯示
   const isMountainEvent = event?.event_type === 'mountain'
   const visibleTabs = [
     { key: 'info',          label: '活動設定',                           adminOnly: true  },
-    { key: 'ctis',          label: '📤 CTIS 批次報名',                   adminOnly: true,  mountainOnly: true },
     { key: 'fields',        label: `報名欄位（${fields.length}）`,        adminOnly: true  },
+    { key: 'ctis',          label: '📤 CTIS 批次報名',                   adminOnly: true,  mountainOnly: true },
     { key: 'registrations', label: `報名名單（${registrations.length}）`, adminOnly: false },
     { key: 'mountain',      label: '🏯 山上資料匯入',                    adminOnly: true,  mountainOnly: true },
   ].filter(t => (!t.adminOnly || isAdmin) && (!t.mountainOnly || isMountainEvent))

@@ -27,7 +27,7 @@ const S = (patch = {}, extras = {}) => sectionSummaries({ ...base, ...patch }, e
 
 // ── 區塊設定 ──
 test('區塊順序固定 9 區；預設只打開 ①②', () => {
-  assert.deepEqual(SECTION_ORDER, ['basic', 'registration', 'transport', 'dharma', 'intro', 'target', 'chore', 'volunteers', 'archive'])
+  assert.deepEqual(SECTION_ORDER, ['basic', 'intro', 'registration', 'transport', 'dharma', 'target', 'chore', 'volunteers', 'archive'])
   assert.deepEqual(DEFAULT_OPEN, ['basic', 'registration'])
 })
 test('SECTION_KEYS 涵蓋載入時 form 的每一個欄位，且不重複', () => {

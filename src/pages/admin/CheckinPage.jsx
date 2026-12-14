@@ -7,8 +7,9 @@ import {
   getEventSessions, getSessionCheckinStats, getRegistrationForSessionCheckin,
   checkInSession, uncheckInSession,
   walkinRegister, walkinAddSession, getStudentById,
-  listEventDonorFields, listEventDonors, createGuestRegistration, getAllStudents,
+  listEventDonorFields, listEventDonors, createGuestRegistration, getAllStudents, getEventFields,
 } from '../../lib/supabase'
+import { pickRoleField } from '../../lib/eventDetailHelpers'
 import CameraScanner from '../../components/CameraScanner'
 import { printDonorTicket } from '../../lib/printAgent'
 import { isBlockedByApproval } from '../../lib/approvalApi'
@@ -110,6 +111,8 @@ export default function CheckinPage() {
   const [todayCount, setTodayCount] = useState(0)
   const [printCopies, setPrintCopies] = useState(1) // 本次列印份數（只影響這次，不寫回資料庫）
   const [showDonorDetail, setShowDonorDetail] = useState(false) // 功德主卡片：預設精簡徽章
+  const [eventFields, setEventFields] = useState([]) // 報名欄位（找「身分別」欄位用）
+  const [identityFilter, setIdentityFilter] = useState('') // 手動搜尋清單的身分別篩選（空字串＝全部）
 
   const [cameraOpen, setCameraOpen] = useState(false)
   const [stats, setStats] = useState({ total: 0, checkedIn: 0, walkinCount: 0 })
@@ -142,6 +145,7 @@ export default function CheckinPage() {
       }
     })
     listEventDonorFields(id).then(({ fields }) => setDonorFields(fields || []))
+    getEventFields(id).then(({ fields }) => setEventFields(fields || []))
     // 多場次：載入場次清單（單場次活動取回空陣列也無妨）
     getEventSessions(id).then(({ sessions: ss }) => {
       const list = ss || []
@@ -218,17 +222,50 @@ export default function CheckinPage() {
     })
   }, [allDonors, allRegs, manualQuery])
 
+  // 身分別（信眾／義工／功德主…）：取報名欄位裡「身分別」那一欄的答案；沒有這個欄位就不顯示身分功能
+  const identityField = useMemo(() => pickRoleField(eventFields, 'identity', 'identity'), [eventFields])
+  const identityOf = useCallback(r => {
+    if (!identityField) return ''
+    const v = r?.answers?.[identityField.field_key]
+    if (Array.isArray(v)) return v.filter(Boolean).join('、')
+    return v ? String(v) : ''
+  }, [identityField])
+  // 各身分別的報到進度：依欄位選項順序，再補上答案裡出現但不在選項內的值
+  const identityStats = useMemo(() => {
+    if (!identityField) return []
+    const map = {}
+    for (const r of allRegs) {
+      const v = identityOf(r)
+      if (!v) continue
+      if (!map[v]) map[v] = { total: 0, checked: 0 }
+      map[v].total += 1
+      if (r.checked_in_at) map[v].checked += 1
+    }
+    const opts = identityField.options ?? []
+    const keys = [...opts.filter(o => map[o]), ...Object.keys(map).filter(k => !opts.includes(k))]
+    return keys.map(k => ({ value: k, ...map[k] }))
+  }, [identityField, allRegs, identityOf])
+
+  // 刷卡結果卡片上的身分標籤（用報名編號對到報名清單；對不到就不顯示）
+  const identityTagOf = useCallback(res => {
+    const rid = res?.registrationId ?? res?.regId
+    if (!rid) return ''
+    return identityOf(allRegs.find(r => r.registration_id === rid))
+  }, [allRegs, identityOf])
+
   // 篩選清單
   const filteredRegs = useMemo(() => {
     const q = manualQuery.trim().toLowerCase()
-    if (!q) return allRegs
+    if (!q && !identityFilter) return allRegs
     return allRegs.filter(r => {
+      if (identityFilter && identityOf(r) !== identityFilter) return false
+      if (!q) return true
       const name = r.students?.name ?? r.answers?.guest_name ?? ''
       const sid  = r.student_id ?? ''
       const cls  = (r.students?.student_classes ?? []).map(c => `${c.class_name}${c.group_name ?? ''}`).join(' ')
       return `${name} ${sid} ${cls}`.toLowerCase().includes(q)
     })
-  }, [allRegs, manualQuery])
+  }, [allRegs, manualQuery, identityFilter, identityOf])
 
   // 尚未報名的功德主：學員型 → 走刷卡流程（自由刷卡自動補報名／紅卡按鈕）；
   // 非學員型 → 先建立訪客報名（多場次一併勾本場次），再走訪客報到流程，兩者都會出單
@@ -666,7 +703,7 @@ export default function CheckinPage() {
               <div className="flex items-center justify-between gap-3 mb-3">
                 <h3 className="text-lg font-bold text-gray-800">🔍 手動搜尋報到</h3>
                 <button
-                  onClick={() => { setManualOpen(false); setManualQuery('') }}
+                  onClick={() => { setManualOpen(false); setManualQuery(''); setIdentityFilter('') }}
                   className="text-gray-400 hover:text-gray-700 text-2xl leading-none"
                 >×</button>
               </div>
@@ -677,6 +714,24 @@ export default function CheckinPage() {
                 placeholder="輸入姓名、學員編號或班級…"
                 className="w-full px-3 py-2.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-300"
               />
+              {identityStats.length > 0 && (
+                <div className="flex items-center gap-1.5 flex-wrap mt-2">
+                  {[{ value: '', label: '全部' }, ...identityStats.map(it => ({ value: it.value, label: it.value }))].map(opt => (
+                    <button
+                      key={opt.value || 'all'}
+                      type="button"
+                      onClick={() => setIdentityFilter(opt.value)}
+                      className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${
+                        identityFilter === opt.value
+                          ? 'bg-amber-500 border-amber-500 text-white'
+                          : 'bg-white border-gray-300 text-gray-600 hover:bg-amber-50'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="text-xs text-gray-400 mt-2">
                 共 {filteredRegs.length} 筆
                 {!isMulti && <> / 已報到 {filteredRegs.filter(r => r.checked_in_at).length} 筆</>}
@@ -684,7 +739,7 @@ export default function CheckinPage() {
               </div>
             </div>
             <div className="flex-1 overflow-y-auto divide-y">
-              {!event?.needs_mountain_approval && unregisteredDonors.length > 0 && (
+              {!identityFilter && !event?.needs_mountain_approval && unregisteredDonors.length > 0 && (
                 <div className="bg-purple-50/60">
                   <div className="px-4 pt-2 pb-1 text-xs text-purple-700 font-semibold">功德主・尚未報名（點選後補報名、報到並出單）</div>
                   {unregisteredDonors.map(d => (
@@ -703,7 +758,7 @@ export default function CheckinPage() {
                   ))}
                 </div>
               )}
-              {!event?.needs_mountain_approval && unregisteredStudents.length > 0 && (
+              {!identityFilter && !event?.needs_mountain_approval && unregisteredStudents.length > 0 && (
                 <div className="bg-rose-50/50">
                   <div className="px-4 pt-2 pb-1 text-xs text-rose-700 font-semibold">學員・尚未報名本活動（點選後現場報名並報到）</div>
                   {unregisteredStudents.map(st => (
@@ -726,7 +781,7 @@ export default function CheckinPage() {
                   ))}
                 </div>
               )}
-              {filteredRegs.length === 0 && unregisteredDonors.length === 0 && unregisteredStudents.length === 0 ? (
+              {filteredRegs.length === 0 && (identityFilter || (unregisteredDonors.length === 0 && unregisteredStudents.length === 0)) ? (
                 <div className="text-center text-gray-400 py-12 text-sm">無符合的報名紀錄</div>
               ) : filteredRegs.length === 0 ? null : (
                 filteredRegs.map(r => {
@@ -750,6 +805,7 @@ export default function CheckinPage() {
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-semibold text-gray-800">{name}</span>
                         {isGuestReg && <span className="text-xs bg-blue-100 text-blue-600 rounded-full px-1.5">訪客</span>}
+                        {identityOf(r) && <span className="text-xs bg-amber-100 text-amber-800 border border-amber-200 rounded-full px-1.5">{identityOf(r)}</span>}
                         {checked && <span className="text-xs bg-green-100 text-green-700 border border-green-200 rounded-full px-1.5">已報到</span>}
                       </div>
                       <div className="text-xs text-gray-500 mt-0.5 flex flex-wrap gap-2">
@@ -835,6 +891,22 @@ export default function CheckinPage() {
           </label>
           </>
         )}
+        {/* 身分別按鈕：點下去開「手動搜尋」清單，只列該身分的人（已報到／未報到一目了然）；活動沒有身分別欄位就不顯示 */}
+        {identityStats.length > 0 && (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {identityStats.map(it => (
+              <button
+                key={it.value}
+                type="button"
+                onClick={() => { setIdentityFilter(it.value); setManualQuery(''); setManualOpen(true) }}
+                className="text-xs px-2.5 py-1 rounded-full border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 active:bg-amber-200 transition-colors"
+                title={`查看「${it.value}」的報到名單`}
+              >
+                {it.value} <strong>{it.checked}</strong>/<strong>{it.total}</strong>
+              </button>
+            ))}
+          </div>
+        )}
         <span className="ml-auto text-sm text-gray-500 flex items-center gap-2 flex-wrap justify-end">
           <span className="flex items-center gap-1">
             {isMulti && currentSessionId ? '本場次 ' : ''}已報到
@@ -915,6 +987,9 @@ export default function CheckinPage() {
             <div className="text-8xl mb-6">✅</div>
             <p className="text-4xl font-bold text-green-700 mb-2">{result.name}</p>
             <p className="text-xl text-green-600">報到成功！</p>
+            {identityTagOf(result) && (
+              <p className="mt-2"><span className="inline-block text-base bg-amber-100 text-amber-800 border border-amber-200 rounded-full px-3 py-0.5">{identityTagOf(result)}</span></p>
+            )}
             <DonorCard donor={donor} donorFields={donorFields} showDetail={showDonorDetail} />
             <DonorChoicePanel choice={donorChoice} donorFields={donorFields} onPick={handlePickDonor} />
             <p className="text-sm text-gray-400 mt-4">{donorChoice ? '請先選擇上方功德主，或按「立即重置」' : `${countdown} 秒後自動重置`}</p>
@@ -942,6 +1017,9 @@ export default function CheckinPage() {
             <div className="text-8xl mb-6">⚠️</div>
             <p className="text-4xl font-bold text-amber-700 mb-2">{result.name}</p>
             <p className="text-xl text-amber-600">已於 {new Date(result.checkedInAt).toLocaleTimeString('zh-TW', { hour12: false })} 報到過</p>
+            {identityTagOf(result) && (
+              <p className="mt-2"><span className="inline-block text-base bg-amber-100 text-amber-800 border border-amber-200 rounded-full px-3 py-0.5">{identityTagOf(result)}</span></p>
+            )}
             <DonorCard donor={donor} donorFields={donorFields} showDetail={showDonorDetail} />
             <DonorChoicePanel choice={donorChoice} donorFields={donorFields} onPick={handlePickDonor} />
             <div className="flex gap-3 justify-center mt-5">

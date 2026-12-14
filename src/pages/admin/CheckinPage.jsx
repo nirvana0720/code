@@ -19,6 +19,26 @@ import { getDonorPageMode } from '../../lib/donors/donorPageMode'
 const IDLE_SECONDS = 5 // 成功/失敗畫面停留秒數
 
 // ── 多場次 helper（與 EventDetailPage 同步）─────────────────
+// 身分別的顏色：信眾＝綠、義工＝藍、功德主＝紫、親友＝粉紅；其他身分依名稱自動分配固定顏色（Tailwind 要寫完整類別名稱，不能組字串）
+const IDENTITY_COLORS = {
+  信眾: { chip: 'border-emerald-400 bg-emerald-50 text-emerald-800 hover:bg-emerald-100', tag: 'bg-emerald-100 text-emerald-800 border-emerald-400', on: 'bg-emerald-600 border-emerald-600 text-white' },
+  義工: { chip: 'border-sky-400 bg-sky-50 text-sky-800 hover:bg-sky-100', tag: 'bg-sky-100 text-sky-800 border-sky-400', on: 'bg-sky-600 border-sky-600 text-white' },
+  功德主: { chip: 'border-purple-400 bg-purple-50 text-purple-800 hover:bg-purple-100', tag: 'bg-purple-100 text-purple-800 border-purple-400', on: 'bg-purple-600 border-purple-600 text-white' },
+  親友: { chip: 'border-rose-400 bg-rose-50 text-rose-800 hover:bg-rose-100', tag: 'bg-rose-100 text-rose-800 border-rose-400', on: 'bg-rose-600 border-rose-600 text-white' },
+}
+const IDENTITY_FALLBACK_COLORS = [
+  { chip: 'border-amber-400 bg-amber-50 text-amber-800 hover:bg-amber-100', tag: 'bg-amber-100 text-amber-800 border-amber-400', on: 'bg-amber-600 border-amber-600 text-white' },
+  { chip: 'border-teal-400 bg-teal-50 text-teal-800 hover:bg-teal-100', tag: 'bg-teal-100 text-teal-800 border-teal-400', on: 'bg-teal-600 border-teal-600 text-white' },
+  { chip: 'border-indigo-400 bg-indigo-50 text-indigo-800 hover:bg-indigo-100', tag: 'bg-indigo-100 text-indigo-800 border-indigo-400', on: 'bg-indigo-600 border-indigo-600 text-white' },
+  { chip: 'border-orange-400 bg-orange-50 text-orange-800 hover:bg-orange-100', tag: 'bg-orange-100 text-orange-800 border-orange-400', on: 'bg-orange-600 border-orange-600 text-white' },
+]
+function identityColor(value) {
+  if (IDENTITY_COLORS[value]) return IDENTITY_COLORS[value]
+  let h = 0
+  for (const ch of String(value)) h = (h + ch.charCodeAt(0)) % 997
+  return IDENTITY_FALLBACK_COLORS[h % IDENTITY_FALLBACK_COLORS.length]
+}
+
 function timePeriodShort(tp)  { return { morning: '上', afternoon: '下', evening: '晚' }[tp] ?? tp }
 function timePeriodLabel(tp)  { return { morning: '上午', afternoon: '下午', evening: '晚上' }[tp] ?? tp }
 function formatSessionLabel(s) {
@@ -733,10 +753,10 @@ export default function CheckinPage() {
                       key={opt.value || 'all'}
                       type="button"
                       onClick={() => setIdentityFilter(opt.value)}
-                      className={`text-xs px-2.5 py-1 rounded-full border transition-colors ${
+                      className={`text-sm px-3 py-1 rounded-full border transition-colors ${
                         identityFilter === opt.value
-                          ? 'bg-amber-500 border-amber-500 text-white'
-                          : 'bg-white border-gray-300 text-gray-600 hover:bg-amber-50'
+                          ? (opt.value ? identityColor(opt.value).on : 'bg-gray-700 border-gray-700 text-white')
+                          : (opt.value ? identityColor(opt.value).chip : 'bg-white border-gray-300 text-gray-600 hover:bg-gray-100')
                       }`}
                     >
                       {opt.label}
@@ -817,7 +837,7 @@ export default function CheckinPage() {
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-semibold text-gray-800">{name}</span>
                         {isGuestReg && <span className="text-xs bg-blue-100 text-blue-600 rounded-full px-1.5">訪客</span>}
-                        {identityOf(r) && <span className="text-xs bg-amber-100 text-amber-800 border border-amber-200 rounded-full px-1.5">{identityOf(r)}</span>}
+                        {identityOf(r) && <span className={`text-sm font-medium border rounded-full px-2 ${identityColor(identityOf(r)).tag}`}>{identityOf(r)}</span>}
                         {checked && <span className="text-xs bg-green-100 text-green-700 border border-green-200 rounded-full px-1.5">已報到</span>}
                       </div>
                       <div className="text-xs text-gray-500 mt-0.5 flex flex-wrap gap-2">
@@ -922,7 +942,7 @@ export default function CheckinPage() {
                 key={it.value}
                 type="button"
                 onClick={() => { setIdentityFilter(it.value); setManualQuery(''); setManualOpen(true) }}
-                className="text-xs px-2.5 py-1 rounded-full border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 active:bg-amber-200 transition-colors whitespace-nowrap"
+                className={`text-sm font-medium px-3 py-1 rounded-full border transition-colors whitespace-nowrap ${identityColor(it.value).chip}`}
                 title={`查看「${it.value}」的報到名單`}
               >
                 {it.value} <strong>{it.checked}</strong>/<strong>{it.total}</strong>
@@ -1011,7 +1031,7 @@ export default function CheckinPage() {
             <p className="text-4xl font-bold text-green-700 mb-2">{result.name}</p>
             <p className="text-xl text-green-600">報到成功！</p>
             {identityTagOf(result) && (
-              <p className="mt-2"><span className="inline-block text-base bg-amber-100 text-amber-800 border border-amber-200 rounded-full px-3 py-0.5">{identityTagOf(result)}</span></p>
+              <p className="mt-4"><span className={`inline-block text-3xl font-bold border-2 rounded-full px-6 py-1 ${identityColor(identityTagOf(result)).tag}`}>{identityTagOf(result)}</span></p>
             )}
             <DonorCard donor={donor} donorFields={donorFields} showDetail={showDonorDetail} />
             <DonorChoicePanel choice={donorChoice} donorFields={donorFields} onPick={handlePickDonor} />
@@ -1041,7 +1061,7 @@ export default function CheckinPage() {
             <p className="text-4xl font-bold text-amber-700 mb-2">{result.name}</p>
             <p className="text-xl text-amber-600">已於 {new Date(result.checkedInAt).toLocaleTimeString('zh-TW', { hour12: false })} 報到過</p>
             {identityTagOf(result) && (
-              <p className="mt-2"><span className="inline-block text-base bg-amber-100 text-amber-800 border border-amber-200 rounded-full px-3 py-0.5">{identityTagOf(result)}</span></p>
+              <p className="mt-4"><span className={`inline-block text-3xl font-bold border-2 rounded-full px-6 py-1 ${identityColor(identityTagOf(result)).tag}`}>{identityTagOf(result)}</span></p>
             )}
             <DonorCard donor={donor} donorFields={donorFields} showDetail={showDonorDetail} />
             <DonorChoicePanel choice={donorChoice} donorFields={donorFields} onPick={handlePickDonor} />

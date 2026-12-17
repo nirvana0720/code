@@ -1,6 +1,7 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import { signOut } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import DbVersionBanner from './DbVersionBanner'
 
 const ALL_NAV_ITEMS = [
   { to: '/admin/dashboard',     label: '推動看板', adminOnly: true  },
@@ -78,6 +79,7 @@ export default function AdminLayout({ children }) {
 
       {/* 主內容 */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
+        <DbVersionBanner />
         {children}
       </main>
 

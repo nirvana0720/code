@@ -3,12 +3,13 @@
 > 若要在新環境重建資料庫，依照以下順序執行。
 > 每個檔案都設計為可重複執行（`CREATE TABLE IF NOT EXISTS`、`CREATE INDEX IF NOT EXISTS`）。
 
-> ⚠️ **SOP（2026-09-02 起）：新增一筆 migration 時，以下 3 件事要在同一次改動裡一起做完，不要拆開／延後：**
+> ⚠️ **SOP（2026-09-02 起）：新增一筆 migration 時，以下 4 件事要在同一次改動裡一起做完，不要拆開／延後：**
 > 1. 在本文件（`MIGRATION_ORDER.md`）新增一列，指到新的 `.sql` 檔案。
 > 2. 把同一支 `.sql` 檔案的內容，比照既有格式（`-- [N/N] 檔名.sql（日期 追加，說明）` + 內容）append 進 `full_setup_all_in_one.sql` 最後面，供全新環境一次建置。
 > 3. 在 `check_migration_version.sql` 的 `VALUES` 清單裡加一列對應的健檢項目，供既有分院比對自己漏了哪些。
+> 4. （2026-12-17 起，第 99 項開始）該 `.sql` 檔最後一行加 `SELECT set_signup_db_version(項次);`（併進 full_setup 的內容也要有），並把 `src/config/dbRequired.js` 的 `REQUIRED` 改成這個項次、`FILES` 補檔名。後台靠這個提醒各精舍漏跑了哪幾項；漏改時 `test/run_unit.mjs` 會失敗。
 >
-> 背景：2026-09-02 良師父發現「SQL 都是寫好才下載執行」跟程式碼（git push 後其他分院 Sync fork 即可拿到）比起來，多一層「還要記得同步這兩份輔助檔案」的風險，要求清查落差。清查後找到 2 筆先前漏補的（第 80、91 項，其中第 80 項 `add_session_field_target_sessions.sql` 甚至已經漏了超過一個月都沒人發現，CHANGELOG.md 2026-07-20 那則還誤寫成「已包含在 full_setup_all_in_one.sql」，其實從未真的併入），已在同一次一併補齊（見下方「⚠️ 注意事項」）。往後新增 migration 請務必照上面 3 步驟一次做完，避免同一種疏漏再發生。
+> 背景：2026-09-02 良師父發現「SQL 都是寫好才下載執行」跟程式碼（git push 後其他分院 Sync fork 即可拿到）比起來，多一層「還要記得同步這兩份輔助檔案」的風險，要求清查落差。清查後找到 2 筆先前漏補的（第 80、91 項，其中第 80 項 `add_session_field_target_sessions.sql` 甚至已經漏了超過一個月都沒人發現，CHANGELOG.md 2026-07-20 那則還誤寫成「已包含在 full_setup_all_in_one.sql」，其實從未真的併入），已在同一次一併補齊（見下方「⚠️ 注意事項」）。往後新增 migration 請務必照上面 4 步驟一次做完，避免同一種疏漏再發生。
 
 ## 第一階段：基礎架構
 
@@ -231,6 +232,12 @@
 | 順序 | 檔案 | 說明 |
 |------|------|------|
 | 97 | `add_ctis_export.sql` | 新表 `event_ctis_settings`（每場活動一筆 CTIS 匯出設定：`template_name`、`columns`、`time_settings`、`include_rejected`；event_id → events ON DELETE CASCADE）、`ctis_column_memory`（全系統共用的欄位對應記憶，PK `norm_header`）、`ctis_cell_overrides`（預覽手改的格子，PK (registration_id, norm_header)，registration_id → registrations ON DELETE CASCADE，報名取消／活動清除時一併刪除）；三張表 RLS：authenticated 全權、anon 無權限（比照 `class_leaders`）。`students` 加 `ctis_student_id`（部分唯一索引，只限有值者唯一）、`origin_host_student_id`（從親友建立的學員：當初代報者的學員編號）；兩欄**不加進** anon 欄位白名單，未登入者讀不到。`event_templates` 加 `ctis_columns JSONB`（可空）。不需要新的資料庫函式。⚠️ **先跑 SQL 再部署前端**。測試專案可用 `test_ctis_export.sql`＋`test_ctis_export_cleanup.sql` 驗證（**只能在測試專案跑**） |
+
+## 第二十二階段：資料庫版本號（各精舍自動更新）（2026-12-17）
+
+| 順序 | 檔案 | 說明 |
+|------|------|------|
+| 98 | `add_db_version.sql` | 新表 `signup_db_version`（單列）、函式 `get_signup_db_version()`（只給登入後台的人讀）、`set_signup_db_version(int)`（只能在 SQL Editor 執行；只升不降、不能跳號）。**開頭會檢查第 90～97 項，缺任何一項就整份不生效**；第 50～89 項請先跑 `check_migration_version.sql` 確認。不動任何學員、報名、活動資料，可重複執行 |
 
 ### 不需要執行的檔案（一次性測試／除錯用，已在正式環境清除）
 

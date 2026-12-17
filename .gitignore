@@ -17,3 +17,4 @@ test/config.json
 /COMMIT_MSG_*.txt
 /deploy_*.bat
 /claude_code_instruction_*.txt
+/release.bat

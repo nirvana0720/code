@@ -230,7 +230,13 @@ WITH checks(seq, migration_file, note, ok) AS (
    to_regclass('public.event_ctis_settings') IS NOT NULL
    AND to_regclass('public.ctis_column_memory') IS NOT NULL
    AND to_regclass('public.ctis_cell_overrides') IS NOT NULL
-   AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='students' AND column_name='ctis_student_id'))
+   AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='students' AND column_name='ctis_student_id')),
+
+  (98, 'add_db_version.sql',
+   'signup_db_version 表、get_signup_db_version／set_signup_db_version 函式存在（後台資料庫版本提醒，2026-12-17）',
+   to_regclass('public.signup_db_version') IS NOT NULL
+   AND to_regprocedure('get_signup_db_version()') IS NOT NULL
+   AND to_regprocedure('set_signup_db_version(integer)') IS NOT NULL)
 )
 SELECT
   seq AS "順序",

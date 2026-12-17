@@ -211,3 +211,6 @@ export {
   getStudentBrief,
   applyTemplateCtisColumns,
 } from './api/ctis'
+
+// 資料庫版本號（後台頁首提醒用）
+export { getDbVersion } from './api/dbVersion'

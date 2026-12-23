@@ -1,4 +1,4 @@
-// 活動設定 ③ 交通與住宿：多日交通（含分時段）、對外公開排車、住宿安排、對外公開寮號、學員配合事項範本。
+// 活動設定 ④ 交通與住宿：多日交通（含分時段）、對外公開排車、住宿安排、對外公開寮號、學員配合事項範本。
 // （從 EventInfoTab.jsx 原樣搬出）
 import { slotsForDirection } from '../../lib/carSlotHelpers'
 import { SectionForm } from './SettingsSection'
@@ -149,7 +149,7 @@ export function TransportOptions({ form, setForm }) {
 }
 
 
-/** ③ 交通與住宿區塊內容 */
+/** ④ 交通與住宿區塊內容 */
 export default function TransportSection({ form, setForm }) {
   return (
     <SectionForm>

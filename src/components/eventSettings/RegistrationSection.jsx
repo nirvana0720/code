@@ -1,4 +1,4 @@
-// 活動設定 ② 報名方式與截止：報名方式（含預覽）、需山上審核、停止異動（含自動停止時間）、鎖定後開放義工繼續報名。
+// 活動設定 ③ 報名方式與截止：報名方式（含預覽）、需山上審核、停止異動（含自動停止時間）、鎖定後開放義工繼續報名。
 // （從 EventInfoTab.jsx 原樣搬出）
 import { toggleEventLock } from '../../lib/supabase'
 import ApprovalSettings from '../approval/ApprovalSettings'
@@ -202,7 +202,7 @@ export function VolunteerOpenOption({ form, setForm, event }) {
 }
 
 
-/** ② 報名方式與截止區塊內容：報名方式、山上審核（隨儲存設定存）＋停止異動（立即生效）、鎖定後開放義工 */
+/** ③ 報名方式與截止區塊內容：報名方式、山上審核（隨儲存設定存）＋停止異動（立即生效）、鎖定後開放義工 */
 export default function RegistrationSection({ form, setForm, ...lockProps }) {
   return (
     <>

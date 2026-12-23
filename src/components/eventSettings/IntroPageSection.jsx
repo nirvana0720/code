@@ -1,4 +1,4 @@
-// 活動設定 ⑤ 活動介紹頁：顯示開關、地點標籤、活動說明、封面圖、相關連結。
+// 活動設定 ② 活動介紹頁：顯示開關、地點標籤、活動說明、封面圖、相關連結。
 // （從 EventInfoTab.jsx 原樣搬出）
 import { uploadEventCoverImage } from '../../lib/supabase'
 import ImagePositionEditor from '../ImagePositionEditor'
@@ -127,7 +127,7 @@ export function IntroPageFields({ form, setForm, event }) {
 }
 
 
-/** ⑤ 活動介紹頁區塊內容 */
+/** ② 活動介紹頁區塊內容 */
 export default function IntroPageSection(props) {
   return <SectionForm><IntroPageFields {...props} /></SectionForm>
 }

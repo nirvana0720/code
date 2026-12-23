@@ -1,4 +1,4 @@
-// 活動設定 ④ 法會與功德主：功德主相關勾選、多場次報名；多場次的場次設定與場次共用子欄位。
+// 活動設定 ⑤ 法會與功德主：功德主相關勾選、多場次報名；多場次的場次設定與場次共用子欄位。
 // （從 EventInfoTab.jsx 原樣搬出）
 import DonorFlagCheckboxes from '../events/DonorFlagCheckboxes'
 import EventSessionsPanel from '../EventSessionsPanel'
@@ -44,7 +44,7 @@ export function SessionPanels({ form, event, setSessions, setSessionTab }) {
 }
 
 
-/** ④ 法會與功德主區塊內容：功德主勾選、多場次（隨儲存設定存）＋多場次的場次設定面板（各自儲存） */
+/** ⑤ 法會與功德主區塊內容：功德主勾選、多場次（隨儲存設定存）＋多場次的場次設定面板（各自儲存） */
 export default function DharmaSection({ form, setForm, donorFlagNote, event, setSessions, setSessionTab }) {
   return (
     <>

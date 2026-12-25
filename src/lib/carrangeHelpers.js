@@ -30,9 +30,12 @@ export const getName    = r => {
 }
 export const getClasses = r => r.students?.student_classes ?? []
 
-// 取得備註欄（相容多種可能的 field_key）
-export const getGuestNote = r =>
-  r.answers?.['備註'] ?? r.answers?.note ?? r.answers?.memo ?? r.answers?.beizhu ?? ''
+// 取得備註欄（相容多種可能的 field_key；note_to_temple 是系統範本的「備註」），取第一個有填的
+const NOTE_KEYS = ['note_to_temple', '備註', 'note', 'memo', 'beizhu']
+export const getGuestNote = r => {
+  const key = NOTE_KEYS.find(k => r.answers?.[k])
+  return key ? String(r.answers[key]) : ''
+}
 
 // 在學員報名清單中尋找備註提到的姓名
 export function findGuestMatch(note, studentRegs) {

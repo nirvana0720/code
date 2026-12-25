@@ -5,6 +5,7 @@ import * as XLSX from '@e965/xlsx'
 import { getName, getClasses, getGuestNote, fieldKeysFor, isLargeCar, isSmallCar, computeSmallGroups, keyFor } from './carrangeHelpers'
 import { getPreceptFlags } from './registrationHelpers'
 import { formatDateWithWeekday, isInSlot } from './attendDateHelpers'
+import { regTiming, carTiming } from './tripTiming'
 
 // Excel sheet 名稱受限：≤31 字、不能含 : \ / ? * [ ]
 const safeSheetName = name => String(name).replace(/[:\\/?*[\]]/g, '').slice(0, 31)
@@ -55,6 +56,9 @@ function clusterByMentions(arr) {
   return result
 }
 
+// 備註欄用 / 串接，日期也有 /，加括號才分得清楚
+const bracket = label => label ? `【${label}】` : ''
+
 const preceptText = r => {
   const { refuge, five } = getPreceptFlags(r)
   if (refuge && five) return '三皈、五戒'
@@ -74,7 +78,7 @@ const guestsOfHost = (host, pool) => {
   })
 }
 
-export function exportCarrangement({ event, regs, regMap, allMonks, choreLocations, dateKeysAll, carsByDir, orphanByDir, smallOverridesByDir, otherDateCarsByDir = {} }) {
+export function exportCarrangement({ event, regs, regMap, allMonks, choreLocations, dateKeysAll, carsByDir, orphanByDir, smallOverridesByDir, otherDateCarsByDir = {}, smallPreDepartByDir = {}, smallLateReturnByDir = {} }) {
   const clsOf = r => getClasses(r).map(c => c.class_name).join('/')
   const grpOf = r => getClasses(r).map(c => c.group_name).filter(Boolean).join('/')
   const idOf  = r => r.answers?.identity ?? (r.student_id ? '' : '訪客')
@@ -142,10 +146,12 @@ export function exportCarrangement({ event, regs, regMap, allMonks, choreLocatio
       const parts = []
       if (pTxt) parts.push(pTxt)
       if (isLeader) parts.push('領隊')
+      if (up)   parts.push(bracket(regTiming(r, 'up', event)?.label))
+      if (down) parts.push(bracket(regTiming(r, 'down', event)?.label))
       if (idOf(r) === '義工' && r.answers?.volunteer_group) parts.push(r.answers.volunteer_group)
       if (origNote) parts.push(origNote)
       const phone = r.student_id ? '' : (r.answers?.guest_phone ?? '')
-      data.push([seq++, carName, getName(r), clsOf(r), grpOf(r), idOf(r), phone, up, down, r.dormitory_room ?? '', parts.join('/'), ...choreColsFor(r.registration_id)])
+      data.push([seq++, carName, getName(r), clsOf(r), grpOf(r), idOf(r), phone, up, down, r.dormitory_room ?? '', parts.filter(Boolean).join('/'), ...choreColsFor(r.registration_id)])
     }
 
     return XLSX.utils.aoa_to_sheet([headers, ...data])
@@ -194,6 +200,15 @@ export function exportCarrangement({ event, regs, regMap, allMonks, choreLocatio
       const others     = allRegs.filter(r => r.registration_id !== driverKey)
       const sortedOthers = [...others].sort(sortByClassGroup)
 
+      // 小車整車一起算提前／延後；日期疑似填錯的人另外標「請確認」
+      const regsOf = ids => [...ids].map(id => regMap[id]).filter(Boolean)
+      const upTiming   = carTiming(regsOf(upMemberIds),   'up',   event, !!smallPreDepartByDir[upKey]?.[driverKey])
+      const downTiming = carTiming(regsOf(downMemberIds), 'down', event, !!smallLateReturnByDir[downKey]?.[driverKey])
+      const timingNote = (r, dir, car) => {
+        const own = regTiming(r, dir, event)
+        return own?.suspicious ? own.label : (own?.date ? own.label : car?.label)
+      }
+
       const ordered = []
       if (driverReg) ordered.push(driverReg)
       ordered.push(...sortedOthers)
@@ -207,10 +222,12 @@ export function exportCarrangement({ event, regs, regMap, allMonks, choreLocatio
         const parts = []
         if (pTxt) parts.push(pTxt)
         if (isDriver) parts.push('司機')
+        if (up_)   parts.push(bracket(timingNote(r, 'up', upTiming)))
+        if (down_) parts.push(bracket(timingNote(r, 'down', downTiming)))
         if (idOf(r) === '義工' && r.answers?.volunteer_group) parts.push(r.answers.volunteer_group)
         if (origNote) parts.push(origNote)
         const phone = r.student_id ? '' : (r.answers?.guest_phone ?? '')
-        data.push([seq++, carName, plate || '', getName(r), clsOf(r), grpOf(r), idOf(r), phone, up_, down_, r.dormitory_room ?? '', parts.join('/'), ...choreColsFor(r.registration_id)])
+        data.push([seq++, carName, plate || '', getName(r), clsOf(r), grpOf(r), idOf(r), phone, up_, down_, r.dormitory_room ?? '', parts.filter(Boolean).join('/'), ...choreColsFor(r.registration_id)])
       }
     }
 
@@ -233,10 +250,12 @@ export function exportCarrangement({ event, regs, regMap, allMonks, choreLocatio
       const parts = []
       if (pTxt) parts.push(pTxt)
       if (carpool) parts.push(`→ ${carpool}`)
+      if (upV)   parts.push(bracket(regTiming(r, 'up', event)?.label))
+      if (downV) parts.push(bracket(regTiming(r, 'down', event)?.label))
       if (idOf(r) === '義工' && r.answers?.volunteer_group) parts.push(r.answers.volunteer_group)
       if (origNote) parts.push(origNote)
       const phone = r.student_id ? '' : (r.answers?.guest_phone ?? '')
-      data.push([seq++, '小車（未指定）', '', getName(r), clsOf(r), grpOf(r), idOf(r), phone, upV, downV, r.dormitory_room ?? '', parts.join('/'), ...choreColsFor(r.registration_id)])
+      data.push([seq++, '小車（未指定）', '', getName(r), clsOf(r), grpOf(r), idOf(r), phone, upV, downV, r.dormitory_room ?? '', parts.filter(Boolean).join('/'), ...choreColsFor(r.registration_id)])
     }
 
     return data.length > 0 ? XLSX.utils.aoa_to_sheet([headers, ...data]) : null
@@ -266,7 +285,7 @@ export function exportCarrangement({ event, regs, regMap, allMonks, choreLocatio
       const phone = r.student_id ? '' : (r.answers?.guest_phone ?? '')
       const upT   = r.answers?.[transportUpKey]   ?? ''
       const downT = r.answers?.[transportDownKey] ?? ''
-      data.push([seq++, getName(r), clsOf(r), grpOf(r), idOf(r), phone, upT, downT, r.dormitory_room ?? '', parts.join('/'), ...choreColsFor(r.registration_id)])
+      data.push([seq++, getName(r), clsOf(r), grpOf(r), idOf(r), phone, upT, downT, r.dormitory_room ?? '', parts.filter(Boolean).join('/'), ...choreColsFor(r.registration_id)])
     }
     return XLSX.utils.aoa_to_sheet([headers, ...data])
   }
@@ -288,7 +307,7 @@ export function exportCarrangement({ event, regs, regMap, allMonks, choreLocatio
         if (idOf(r) === '義工' && r.answers?.volunteer_group) parts.push(r.answers.volunteer_group)
         if (origNote) parts.push(origNote)
         const phone = r.student_id ? '' : (r.answers?.guest_phone ?? '')
-        data.push([seq++, car.car_name, car.note ?? '', getName(r), clsOf(r), grpOf(r), idOf(r), phone, r.dormitory_room ?? '', parts.join('/'), ...choreColsFor(r.registration_id)])
+        data.push([seq++, car.car_name, car.note ?? '', getName(r), clsOf(r), grpOf(r), idOf(r), phone, r.dormitory_room ?? '', parts.filter(Boolean).join('/'), ...choreColsFor(r.registration_id)])
       }
     }
     return data.length > 0 ? XLSX.utils.aoa_to_sheet([headers, ...data]) : null

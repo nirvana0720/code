@@ -119,21 +119,33 @@ export function getEffectivePreArrive(member, car, eventDateStart) {
   return null
 }
 
-// 判斷是否提前上山（任一答案日期早於活動起始日）
-// 回傳 "X月X日已上山" 字串，或 null
-export function getPreArriveInfo(answers, eventDateStart) {
-  if (!answers || !eventDateStart) return null
-  const eventDate = eventDateStart.slice(0, 10) // 'YYYY-MM-DD'
-  for (const val of Object.values(answers)) {
+// 找出答案裡第一個符合條件的日期（'YYYY-MM-DD'），沒有則 null
+function findAnswerDate(answers, matches) {
+  for (const val of Object.values(answers ?? {})) {
     if (typeof val !== 'string') continue
     const m = val.match(/^(\d{4}-\d{2}-\d{2})/)
-    if (!m) continue
-    if (m[1] < eventDate) {
-      const d = new Date(m[1] + 'T00:00:00')
-      return `${d.getMonth() + 1}月${d.getDate()}日已出發`
-    }
+    if (m && matches(m[1])) return m[1]
   }
   return null
+}
+
+// 早於活動起始日／晚於活動結束日的答案日期；排車頁（tripTiming.js）與下面兩支共用
+export function findEarlyDate(answers, eventDateStart) {
+  if (!eventDateStart) return null
+  return findAnswerDate(answers, d => d < eventDateStart.slice(0, 10))
+}
+export function findLateDate(answers, eventDateEnd) {
+  if (!eventDateEnd) return null
+  return findAnswerDate(answers, d => d > eventDateEnd.slice(0, 10))
+}
+
+const monthDayText = date => `${Number(date.slice(5, 7))}月${Number(date.slice(8, 10))}日`
+
+// 判斷是否提前上山（任一答案日期早於活動起始日）
+// 回傳 "X月X日已出發" 字串，或 null
+export function getPreArriveInfo(answers, eventDateStart) {
+  const date = findEarlyDate(answers, eventDateStart)
+  return date ? `${monthDayText(date)}已出發` : null
 }
 
 // 小車「同車繼承」lateReturn：member 自己沒延後，但同小車有人延後 → 整車視為延後
@@ -155,18 +167,8 @@ export function getEffectiveLateReturn(member, car, eventDateEnd) {
 // 判斷是否延後回程（任一答案日期晚於活動結束日）
 // 回傳 "X月X日才回程" 字串，或 null
 export function getLateReturnInfo(answers, eventDateEnd) {
-  if (!answers || !eventDateEnd) return null
-  const eventDate = eventDateEnd.slice(0, 10)
-  for (const val of Object.values(answers)) {
-    if (typeof val !== 'string') continue
-    const m = val.match(/^(\d{4}-\d{2}-\d{2})/)
-    if (!m) continue
-    if (m[1] > eventDate) {
-      const d = new Date(m[1] + 'T00:00:00')
-      return `${d.getMonth() + 1}月${d.getDate()}日才回程`
-    }
-  }
-  return null
+  const date = findLateDate(answers, eventDateEnd)
+  return date ? `${monthDayText(date)}才回程` : null
 }
 
 // 判斷某成員是否從應到排除（依方向分流，跨 mode 共用）

@@ -41,6 +41,7 @@ import SmallCarList from '../../components/carrange/SmallCarList'
 import OtherDateCarList from '../../components/carrange/OtherDateCarList'
 import CarChangeBanner from '../../components/carrange/CarChangeBanner'
 import { CarChangeAlertsContext } from '../../components/carrange/CarChangeTag'
+import { TripTimingContext } from '../../components/carrange/TripTimingTag'
 import useCarChangeAlerts from '../../components/carrange/useCarChangeAlerts'
 
 
@@ -79,6 +80,7 @@ export default function CarrangementDetailPage() {
   // dirKey：目前畫面顯示中的「日期＋方向＋時段」state key（單日活動＝原本的 'up'/'down'）
   const dirKey = keyFor(selectedDate, direction, selectedTimeSlot)
   const isOtherDateView = selectedDate === OTHER_DATE_KEY
+  const tripTimingCtx = useMemo(() => ({ event, direction }), [event, direction])
   const alertView = useMemo(
     () => ({ direction, dateKey: isOtherDateView ? null : selectedDate, timeSlot: isOtherDateView ? null : selectedTimeSlot, isOtherDate: isOtherDateView }),
     [direction, selectedDate, selectedTimeSlot, isOtherDateView]
@@ -817,6 +819,7 @@ export default function CarrangementDetailPage() {
     exportCarrangement({
       event, regs, regMap, allMonks, choreLocations,
       dateKeysAll, carsByDir, orphanByDir, smallOverridesByDir, otherDateCarsByDir,
+      smallPreDepartByDir, smallLateReturnByDir,
     })
   }
 
@@ -829,6 +832,7 @@ export default function CarrangementDetailPage() {
   return (
     <AdminLayout>
       <CarChangeAlertsContext.Provider value={carChangeAlerts}>
+      <TripTimingContext.Provider value={tripTimingCtx}>
       <div className="space-y-6 pb-24">
 
         {/* 頁首 */}
@@ -954,7 +958,7 @@ export default function CarrangementDetailPage() {
             smallPreDeparts={smallPreDepartByDir[dirKey] ?? {}} smallLateReturns={smallLateReturnByDir[dirKey] ?? {}}
             toggleSmallPreDepart={toggleSmallPreDepart} toggleSmallLateReturn={toggleSmallLateReturn}
             handleSelectMainDriver={handleSelectMainDriver} driverPickerBusy={driverPickerBusy}
-            smallOverrides={smallOverrides} onMoveBackToLarge={moveBackToLarge}
+            smallOverrides={smallOverrides} onMoveBackToLarge={moveBackToLarge} event={event}
             dates={dates} onMoveToBucket={handleMoveToBucket} bucketInfoByReg={bucketInfoByReg}
           />
         )}
@@ -1130,6 +1134,7 @@ export default function CarrangementDetailPage() {
         )}
 
       </div>
+      </TripTimingContext.Provider>
       </CarChangeAlertsContext.Provider>
 
       {notifyOpen && (

@@ -1,7 +1,9 @@
 import { dirLabel, getName, fieldKeysFor } from '../../lib/carrangeHelpers'
 import { preceptBadgeProps } from '../../lib/registrationHelpers'
+import { splitGroupsByTiming } from '../../lib/tripTiming'
 import MoveToButton from './MoveToButton'
 import CarChangeTag from './CarChangeTag'
+import TripTimingTag, { timingClass, timingIcon } from './TripTimingTag'
 
 // 小車配對：司機/乘客自動配對群組＋孤兒乘客手動指定＋法師／提前出發／延後回程
 export default function SmallCarList({
@@ -9,8 +11,9 @@ export default function SmallCarList({
   allMonks, cars, smallCarMonks, unassignMonkAllCars, assignMonkToSmallCar,
   smallPreDeparts, smallLateReturns, toggleSmallPreDepart, toggleSmallLateReturn,
   handleSelectMainDriver, driverPickerBusy, smallOverrides, onMoveBackToLarge,
-  dates, onMoveToBucket, bucketInfoByReg,
+  dates, onMoveToBucket, bucketInfoByReg, event,
 }) {
+  const sections = splitGroupsByTiming(finalSmallGroups, direction, event, direction === 'up' ? smallPreDeparts : smallLateReturns)
   return (
     <section>
       <h2 className="text-base font-bold text-gray-700 mb-2">
@@ -21,8 +24,16 @@ export default function SmallCarList({
         依報名填寫的「共乘者姓名」自動配對司機與乘客。找不到司機的乘客可用下拉選單手動指定搭哪台小車。
       </p>
       <div className="space-y-2">
-        {/* 有配對的小車群組 */}
-        {finalSmallGroups.map((g, idx) => (
+        {/* 有配對的小車群組：提前出發／延後回程的排前面，車號維持原本編號 */}
+        {sections.map(section => (
+        <div key={section.key} className="space-y-2">
+        {section.title && (
+          <h3 className="text-sm font-bold text-gray-600 pt-2">
+            {section.title}
+            <span className="font-normal text-gray-400 ml-2">{section.rows.length} 台・{section.rows.reduce((n, { g }) => n + g.allMembers.length, 0)} 人</span>
+          </h3>
+        )}
+        {section.rows.map(({ g, idx, timing }) => (
           <div key={g.key} className={`bg-white rounded-xl shadow-sm overflow-visible border ${g.needsDriverChoice ? 'border-2 border-red-400 ring-2 ring-red-100' : ''}`}>
             {g.needsDriverChoice && (
               <div className="px-4 py-2 bg-red-50 text-red-700 text-xs font-medium border-b border-red-200 flex items-center gap-2 rounded-t-xl">
@@ -61,6 +72,11 @@ export default function SmallCarList({
                   {g.plate && <span className="text-gray-400 text-xs font-normal">{g.plate}</span>}
                 </>
               )}
+              {timing && (
+                <span className={`text-xs font-medium border rounded-full px-2 py-0.5 ${timingClass(direction)}`}>
+                  {timingIcon(direction)} {timing.label}
+                </span>
+              )}
               <span className="text-xs text-gray-400 font-normal ml-auto">{g.allMembers.length} 人</span>
             </div>
             <div className="divide-y">
@@ -79,6 +95,7 @@ export default function SmallCarList({
                     </span>
                     <span className="flex-1 min-w-0 flex items-center gap-1.5 flex-wrap">
                       <span className="font-medium">{getName(r)}</span>
+                      <TripTimingTag reg={r} />
                       <CarChangeTag regId={r.registration_id} />
                       {memBadges.map((b, i) => (
                         <span key={i} className={b.className} title={b.title}>
@@ -186,7 +203,7 @@ export default function SmallCarList({
                     className="accent-teal-600 w-3.5 h-3.5"
                   />
                   <span className={`text-xs ${smallPreDeparts[g.key] ? 'text-teal-700 font-semibold' : 'text-gray-400'}`}>
-                    🚀 提前出發
+                    🚀 提前出發{timing?.auto ? '（已自動判斷，不用勾）' : ''}
                   </span>
                 </label>
               ) : (
@@ -198,12 +215,14 @@ export default function SmallCarList({
                     className="accent-amber-600 w-3.5 h-3.5"
                   />
                   <span className={`text-xs ${smallLateReturns[g.key] ? 'text-amber-700 font-semibold' : 'text-gray-400'}`}>
-                    🕓 延後回程
+                    🕓 延後回程{timing?.auto ? '（已自動判斷，不用勾）' : ''}
                   </span>
                 </label>
               )}
             </div>
           </div>
+        ))}
+        </div>
         ))}
 
         {/* 找不到司機、尚未指定小車的乘客 */}
@@ -221,6 +240,7 @@ export default function SmallCarList({
                   <div key={r.registration_id} className="flex items-center gap-2 px-4 py-2 text-sm">
                     <span className="flex-1 min-w-0 flex items-center gap-1.5 flex-wrap">
                       <span className="font-medium">{getName(r)}</span>
+                      <TripTimingTag reg={r} />
                       {orpBadges.map((b, i) => (
                         <span key={i} className={b.className} title={b.title}>
                           {b.children}

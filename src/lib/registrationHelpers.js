@@ -220,3 +220,18 @@ export function computeMultiSessionStats(regs, sessions, sessionFields = []) {
 
   return { uniquePeople, totalAttendance, bySession, byDate }
 }
+
+// ─── 義工組別 ──────────────────────────────────────────────────
+// 範本的「發心組別」選「其他」時，學員另外填在「欲發心組別」（代號就是這五個字）
+export const VOLUNTEER_GROUP_KEY = 'volunteer_group'
+const VOLUNTEER_GROUP_OTHER = '其他'
+const VOLUNTEER_GROUP_TEXT_KEY = '欲發心組別'
+
+// 選「其他」時學員自己填的組別；沒選其他或沒填 → ''
+export function customVolunteerGroup(answers) {
+  if (answers?.[VOLUNTEER_GROUP_KEY] !== VOLUNTEER_GROUP_OTHER) return ''
+  return String(answers[VOLUNTEER_GROUP_TEXT_KEY] ?? '').trim()
+}
+
+// 對外顯示的義工組別：選「其他」且有填 → 帶出填的內容；沒填 → 照樣是「其他」
+export const volunteerGroupText = answers => customVolunteerGroup(answers) || answers?.[VOLUNTEER_GROUP_KEY] || ''

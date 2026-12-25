@@ -3,7 +3,7 @@
 // 名稱加上日期前綴；單日活動 dateKeysAll = [null]，行為與搬出前完全相同。
 import * as XLSX from '@e965/xlsx'
 import { getName, getClasses, getGuestNote, fieldKeysFor, isLargeCar, isSmallCar, computeSmallGroups, keyFor } from './carrangeHelpers'
-import { getPreceptFlags } from './registrationHelpers'
+import { getPreceptFlags, volunteerGroupText } from './registrationHelpers'
 import { formatDateWithWeekday, isInSlot } from './attendDateHelpers'
 import { regTiming, carTiming } from './tripTiming'
 
@@ -148,7 +148,7 @@ export function exportCarrangement({ event, regs, regMap, allMonks, choreLocatio
       if (isLeader) parts.push('領隊')
       if (up)   parts.push(bracket(regTiming(r, 'up', event)?.label))
       if (down) parts.push(bracket(regTiming(r, 'down', event)?.label))
-      if (idOf(r) === '義工' && r.answers?.volunteer_group) parts.push(r.answers.volunteer_group)
+      if (idOf(r) === '義工') parts.push(volunteerGroupText(r.answers))
       if (origNote) parts.push(origNote)
       const phone = r.student_id ? '' : (r.answers?.guest_phone ?? '')
       data.push([seq++, carName, getName(r), clsOf(r), grpOf(r), idOf(r), phone, up, down, r.dormitory_room ?? '', parts.filter(Boolean).join('/'), ...choreColsFor(r.registration_id)])
@@ -224,7 +224,7 @@ export function exportCarrangement({ event, regs, regMap, allMonks, choreLocatio
         if (isDriver) parts.push('司機')
         if (up_)   parts.push(bracket(timingNote(r, 'up', upTiming)))
         if (down_) parts.push(bracket(timingNote(r, 'down', downTiming)))
-        if (idOf(r) === '義工' && r.answers?.volunteer_group) parts.push(r.answers.volunteer_group)
+        if (idOf(r) === '義工') parts.push(volunteerGroupText(r.answers))
         if (origNote) parts.push(origNote)
         const phone = r.student_id ? '' : (r.answers?.guest_phone ?? '')
         data.push([seq++, carName, plate || '', getName(r), clsOf(r), grpOf(r), idOf(r), phone, up_, down_, r.dormitory_room ?? '', parts.filter(Boolean).join('/'), ...choreColsFor(r.registration_id)])
@@ -252,7 +252,7 @@ export function exportCarrangement({ event, regs, regMap, allMonks, choreLocatio
       if (carpool) parts.push(`→ ${carpool}`)
       if (upV)   parts.push(bracket(regTiming(r, 'up', event)?.label))
       if (downV) parts.push(bracket(regTiming(r, 'down', event)?.label))
-      if (idOf(r) === '義工' && r.answers?.volunteer_group) parts.push(r.answers.volunteer_group)
+      if (idOf(r) === '義工') parts.push(volunteerGroupText(r.answers))
       if (origNote) parts.push(origNote)
       const phone = r.student_id ? '' : (r.answers?.guest_phone ?? '')
       data.push([seq++, '小車（未指定）', '', getName(r), clsOf(r), grpOf(r), idOf(r), phone, upV, downV, r.dormitory_room ?? '', parts.filter(Boolean).join('/'), ...choreColsFor(r.registration_id)])
@@ -280,7 +280,7 @@ export function exportCarrangement({ event, regs, regMap, allMonks, choreLocatio
       const pTxt = preceptText(r)
       const parts = []
       if (pTxt) parts.push(pTxt)
-      if (idOf(r) === '義工' && r.answers?.volunteer_group) parts.push(r.answers.volunteer_group)
+      if (idOf(r) === '義工') parts.push(volunteerGroupText(r.answers))
       if (origNote) parts.push(origNote)
       const phone = r.student_id ? '' : (r.answers?.guest_phone ?? '')
       const upT   = r.answers?.[transportUpKey]   ?? ''
@@ -304,7 +304,7 @@ export function exportCarrangement({ event, regs, regMap, allMonks, choreLocatio
         const pTxt = preceptText(r)
         const parts = []
         if (pTxt) parts.push(pTxt)
-        if (idOf(r) === '義工' && r.answers?.volunteer_group) parts.push(r.answers.volunteer_group)
+        if (idOf(r) === '義工') parts.push(volunteerGroupText(r.answers))
         if (origNote) parts.push(origNote)
         const phone = r.student_id ? '' : (r.answers?.guest_phone ?? '')
         data.push([seq++, car.car_name, car.note ?? '', getName(r), clsOf(r), grpOf(r), idOf(r), phone, r.dormitory_room ?? '', parts.filter(Boolean).join('/'), ...choreColsFor(r.registration_id)])

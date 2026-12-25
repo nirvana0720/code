@@ -10,6 +10,7 @@
 
 import { normalizeHeader, headerKey } from './ctisHeader'
 import { computeTransport, buildCarIndex } from './ctisTransport'
+import { customVolunteerGroup, VOLUNTEER_GROUP_KEY } from '../registrationHelpers'
 import { computeTimes, mealFlag, normDate, hasDateWithoutTime, MISSING_TIME_MSG } from './ctisTimes'
 import {
   CTIS_ID_HEADER, COMPOUND_SURNAMES, LODGING_FIELD_KEYS, STAY_FIELD_KEYS, VOLUNTEER_VALUE,
@@ -82,13 +83,18 @@ function formatValue(v, field) {
   return String(v)
 }
 
-function fieldValue(reg, mapping, fieldsByKey) {
+function fieldValue(reg, mapping, fieldsByKey, allowed = []) {
   const field = fieldsByKey.get(mapping.fieldKey)
   const source = mapping.sessionId ? sessionAnswers(reg, mapping.sessionId) : reg?.answers
   if (!source) return ''
   if (STAY_FIELD_KEYS.includes(mapping.fieldKey)) {
     const ans = reg?.answers || {}
     if (!LODGING_FIELD_KEYS.some(k => ans[k] === true || ans[k] === '是')) return ''
+  }
+  // 發心組別選「其他」→ 帶出學員填的組別；山上限定選項而內容不在其中時，維持原本的「其他」
+  if (mapping.fieldKey === VOLUNTEER_GROUP_KEY && !mapping.oneIfAnswered) {
+    const custom = customVolunteerGroup(source)
+    if (custom && (allowed.length === 0 || allowed.includes(custom))) return custom
   }
   const raw = source[mapping.fieldKey]
   if (mapping.oneIfAnswered) {
@@ -168,7 +174,7 @@ export function buildCtisRows(input) {
         else if (m.source === 'surname') { systemValue = nameParts.surname; flags.push(YELLOW.SPLIT_NAME) }
         else if (m.source === 'given_name') { systemValue = nameParts.given; flags.push(YELLOW.SPLIT_NAME) }
         else systemValue = '' // seq 等分群後再填；dharma_name 系統沒有
-      } else if (m.kind === 'field') systemValue = fieldValue(reg, m, fieldsByKey)
+      } else if (m.kind === 'field') systemValue = fieldValue(reg, m, fieldsByKey, col.rule?.allowed)
       else if (m.kind === 'calc') {
         systemValue = calcValue(m, { transport, times, colDate: col.date, event, timeSettings })
         if (m.calc === 'plate' && transport.plateConflict) flags.push(YELLOW.PLATE_CONFLICT)

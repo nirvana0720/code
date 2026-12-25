@@ -206,7 +206,7 @@ test('timeSlotsFor：某方向只設定 1 個選項時視同不分時段（[null
 })
 
 // ── resolveOtherDateSlots（其他日期分頁自動判斷，2026-08-10）─────────────────
-const otherDateEvent = { date_start: '2026-08-06', date_end: '2026-08-10' }
+const otherDateEvent = { date_start: '2026-08-06', date_end: '2026-08-10', multi_day_transport: true }
 test('resolveOtherDateSlots：掛單開始日期早於活動官方開始日期＋交通方式是精舍（大車）→ up=true', () => {
   const reg = { student_id: 's1', answers: { stay_start: '2026-08-05', transport_up: '精舍' } }
   assert.equal(resolveOtherDateSlots(reg, otherDateEvent).up, true)
@@ -393,6 +393,23 @@ test('其他日期待處理切分：配不到司機的孤兒乘客／大車／�
   assert.equal(matchedGroups.length, 0, '沒有司機，不該配成任何建議分組')
   assert.equal(orphans.length, 1)
   assert.equal(orphans[0].registration_id, 'o1')
+})
+
+test('沒開多日交通安排：提前上山／延後下山的人仍留在一般排車清單，並配到原司機的車', () => {
+  const event = { date_start: '2026-12-31', date_end: '2027-01-01', multi_day_transport: false }
+  const driver = { registration_id: 'd1', student_id: 's1', students: { name: '測試司機' },
+    answers: { transport_up: '自行開車', plate_up: 'AAA-0001', transport_down: '自行開車', plate_down: 'AAA-0001' } }
+  const rider = { registration_id: 'p1', student_id: 's2', students: { name: '測試乘客' },
+    answers: { transport_up: '搭學員的車', carpool_up: '測試司機', transport_down: '搭學員的車', carpool_down: '測試司機',
+      stay_start: '2026-12-30', stay_end: '2027-01-02' } }
+  for (const dir of ['up', 'down']) {
+    const shown = filterByFinalBucket([driver, rider], null, dir, null, event, {})
+    assert.deepEqual(shown.map(r => r.registration_id), ['d1', 'p1'])
+    const { matchedGroups, orphans } = computeSmallGroups(shown, dir)
+    assert.equal(orphans.length, 0)
+    assert.deepEqual(matchedGroups[0].members.map(r => r.registration_id), ['d1', 'p1'])
+    assert.equal(pendingOtherDateRegs([driver, rider], dir, event, {}, new Set()).length, 0)
+  }
 })
 
 console.log('')

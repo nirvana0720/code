@@ -213,7 +213,7 @@ test('不同方向／日期 bucket 各用自己的存檔時間', () => {
 })
 
 test('其他日期分頁：只看其他日期車，取消者依掛單日期判斷是否屬於其他日期', () => {
-  const event = { date_start: '2026-12-10', date_end: '2026-12-11' }
+  const event = { date_start: '2026-12-10', date_end: '2026-12-11', multi_day_transport: true }
   const otherDateCars = [car('O1', 'up', SAVED, ['r1'], { car_type: 'small' })]
   const regs = [reg('r1', { ...base, stay_start: '2026-12-08', transport_up: '自行開車' })]
   const changes = [

@@ -29,7 +29,11 @@ export function resolveOtherDateSlots(registration, event) {
 // 由呼叫端一次查好整個活動的 registration_bucket_overrides 再傳進來，避免每人一次 query
 // 回傳 { bucket: 'other' | dateString | null, isStale: boolean }
 // bucket 為 null 代表「正常自動判斷，沒有落在其他日期」，交給既有 resolveAttendSlots 處理
+// 沒開「多日交通安排」（multi_day_transport）的活動沒有「其他日期」分頁可以顯示，
+// 一律不歸 other，否則提前上山／延後下山的人會從排車頁整個消失
+// （2026-12-25 八關齋戒 5 人漏列，即此 bug）
 export function resolveFinalBucket(registration, direction, event, overridesMap) {
+  if (!event?.multi_day_transport) return { bucket: null, isStale: false }
   const overrideRow = overridesMap?.[registration.registration_id]?.[direction]
   if (overrideRow) {
     const answers = registration?.answers ?? {}

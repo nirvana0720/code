@@ -41,7 +41,10 @@ test('分區：提前的在前、車號維持原編號；沒有人提前時不�
     { key: 'g3', allMembers: [reg('c')] },
   ]
   const s = splitGroupsByTiming(groups, 'up', event)
-  assert.deepEqual(s.map(x => x.title), ['🚀 提前出發', '當天出發'])
+  assert.deepEqual(s.map(x => x.title), ['🚀 提前出發', '🚗 當天出發'])
+  assert.deepEqual(s.map(x => x.dates), ['12/30', '12/31'])
+  assert.deepEqual(splitGroupsByTiming(groups, 'up', { ...event, multi_day_transport: true }).map(x => x.dates), ['12/30', ''])
+  assert.deepEqual(splitGroupsByTiming(groups, 'up', event, { g1: true }).map(x => [x.rows.length, x.dates]), [[2, '12/30'], [1, '12/31']])
   assert.deepEqual(s.map(x => x.rows.map(r => r.idx)), [[1], [0, 2]])
   const down = splitGroupsByTiming(groups, 'down', event)
   assert.deepEqual(down.map(x => x.title), [null])

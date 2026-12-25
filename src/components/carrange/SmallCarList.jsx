@@ -3,6 +3,7 @@ import { preceptBadgeProps } from '../../lib/registrationHelpers'
 import { splitGroupsByTiming } from '../../lib/tripTiming'
 import MoveToButton from './MoveToButton'
 import CarChangeTag from './CarChangeTag'
+import TripSection, { TripSectionSummary } from './TripSection'
 import TripTimingTag, { timingClass, timingIcon } from './TripTimingTag'
 
 // 小車配對：司機/乘客自動配對群組＋孤兒乘客手動指定＋法師／提前出發／延後回程
@@ -25,14 +26,9 @@ export default function SmallCarList({
       </p>
       <div className="space-y-2">
         {/* 有配對的小車群組：提前出發／延後回程的排前面，車號維持原本編號 */}
+        <TripSectionSummary sections={sections} direction={direction} />
         {sections.map(section => (
-        <div key={section.key} className="space-y-2">
-        {section.title && (
-          <h3 className="text-sm font-bold text-gray-600 pt-2">
-            {section.title}
-            <span className="font-normal text-gray-400 ml-2">{section.rows.length} 台・{section.rows.reduce((n, { g }) => n + g.allMembers.length, 0)} 人</span>
-          </h3>
-        )}
+        <TripSection key={section.key} section={section} direction={direction}>
         {section.rows.map(({ g, idx, timing }) => (
           <div key={g.key} className={`bg-white rounded-xl shadow-sm overflow-visible border ${g.needsDriverChoice ? 'border-2 border-red-400 ring-2 ring-red-100' : ''}`}>
             {g.needsDriverChoice && (
@@ -222,7 +218,7 @@ export default function SmallCarList({
             </div>
           </div>
         ))}
-        </div>
+        </TripSection>
         ))}
 
         {/* 找不到司機、尚未指定小車的乘客 */}

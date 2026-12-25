@@ -38,13 +38,17 @@ export function carTiming(members, direction, event, manual = false) {
 
 // 小車清單分區：提前／延後的在前、當天的在後；idx 保留原本順序，車號不會因分區改變。
 // 沒有任何車提前／延後時只回傳一區且沒有標題，畫面跟原本一樣
+// dates＝標題要寫的日期（例：'12/30'）；多日活動的當天日期看上方日期籤，這裡不重複寫
 export function splitGroupsByTiming(groups, direction, event, manualMap = {}) {
   const rows = groups.map((g, idx) => ({ g, idx, timing: carTiming(g.allMembers, direction, event, !!manualMap[g.key]) }))
   const special = rows.filter(r => r.timing)
-  if (special.length === 0) return [{ key: 'all', title: null, rows }]
+  if (special.length === 0) return [{ key: 'all', title: null, dates: '', rows }]
   const isUp = direction === 'up'
+  const hits = special.flatMap(r => r.g.allMembers.map(m => regTiming(m, direction, event)))
+  const specialDates = [...new Set(hits.filter(t => t?.date && !t.suspicious).map(t => t.date))].sort().map(monthDay).join('、')
+  const eventDate = event?.multi_day_transport ? null : (isUp ? event?.date_start : event?.date_end)
   return [
-    { key: 'special', title: isUp ? '🚀 提前出發' : '🕓 延後回程', rows: special },
-    { key: 'normal', title: isUp ? '當天出發' : '當天回程', rows: rows.filter(r => !r.timing) },
+    { key: 'special', title: isUp ? '🚀 提前出發' : '🕓 延後回程', dates: specialDates, rows: special },
+    { key: 'normal', title: isUp ? '🚗 當天出發' : '🚗 當天回程', dates: eventDate ? monthDay(eventDate) : '', rows: rows.filter(r => !r.timing) },
   ].filter(s => s.rows.length > 0)
 }

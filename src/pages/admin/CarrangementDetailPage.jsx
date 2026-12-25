@@ -98,6 +98,7 @@ export default function CarrangementDetailPage() {
   const [smallLateReturnByDir, setSmallLateReturnByDir] = useState({})
   const [autoArrangeWarningsByDir, setAutoArrangeWarningsByDir] = useState({})
   const [groupPreceptByDir, setGroupPreceptByDir] = useState({})
+  const [fillPreceptByDir, setFillPreceptByDir] = useState({})
 
   // ── 「其他日期」分頁：完全獨立的 state 與存讀邏輯（不進 allDateDirectionSlots 的迭代範圍）──
   const [otherDateCarsByDir, setOtherDateCarsByDir] = useState({ up: [], down: [] })
@@ -125,6 +126,7 @@ export default function CarrangementDetailPage() {
   const smallOverrides      = smallOverridesByDir[dirKey] ?? {}
   const autoArrangeWarnings = autoArrangeWarningsByDir[dirKey] ?? []
   const groupPrecept        = groupPreceptByDir[dirKey] ?? false
+  const fillPrecept         = fillPreceptByDir[dirKey] ?? false
 
   const setCars = updater => setCarsByDir(prev => {
     const next = typeof updater === 'function' ? updater(prev[dirKey] ?? []) : updater
@@ -142,6 +144,7 @@ export default function CarrangementDetailPage() {
   })
   const setAutoArrangeWarnings = v => setAutoArrangeWarningsByDir(prev => ({ ...prev, [dirKey]: v }))
   const setGroupPrecept        = v => setGroupPreceptByDir(prev => ({ ...prev, [dirKey]: v }))
+  const setFillPrecept         = v => setFillPreceptByDir(prev => ({ ...prev, [dirKey]: v }))
 
   // ── 衍生資料（含訪客；多日活動再依日期＋方向＋時段篩一次） ──
   const regMap      = useMemo(() => Object.fromEntries(regs.map(r => [r.registration_id, r])), [regs])
@@ -405,7 +408,7 @@ export default function CarrangementDetailPage() {
       Number(carCount),
       Number(seatsPerCar),
       relGroups,
-      { groupPrecept }
+      { groupPrecept, fillPrecept: groupPrecept && fillPrecept }
     )
     setCars(newCars)
     setAutoArrangeWarnings(warnings)
@@ -936,6 +939,7 @@ export default function CarrangementDetailPage() {
           direction={direction} cars={cars} carCount={carCount} setCarCount={setCarCount}
           seatsPerCar={seatsPerCar} setSeatsPerCar={setSeatsPerCar}
           groupPrecept={groupPrecept} setGroupPrecept={setGroupPrecept}
+          fillPrecept={fillPrecept} setFillPrecept={setFillPrecept}
           handleAutoArrange={handleAutoArrange} handleCopyToOtherDir={handleCopyToOtherDir} setCars={setCars}
           regMap={regMap} guestInfoMap={guestInfoMap} guestsNeedFollowup={guestsNeedFollowup}
           autoArrangeWarnings={autoArrangeWarnings} setAutoArrangeWarnings={setAutoArrangeWarnings}

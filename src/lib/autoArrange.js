@@ -1,11 +1,13 @@
 import { chNum, genId, getName, getClasses, findGuestHost, getGuestNote } from './carrangeHelpers'
-import { getPreceptLevel } from './registrationHelpers'
+import { buildPreceptUnits, arrangePreceptCars } from './autoArrangePrecept'
 
 //
 // 設計（2026-05-08 重寫，原架構「先放訪客親友群、後依班整合」會把整班拆散）：
-//   Step 0  ★（可選）三皈五戒群組獨佔車：把所有皈/戒學員 + 其親友 + 同 rel group
-//           的學員打包，獨佔最前面 N 台車（依人數動態決定）。被佔的車後續步驟不
-//           會再被選為目標（avail() 對 isPreceptCar 回 0），確保「行程獨立性」。
+//   Step 0  ★（可選 groupPrecept）三皈五戒群組獨佔車：把所有皈/戒學員 + 其親友 + 同 rel
+//           group 的學員打包，獨佔最前面 N 台車（依人數動態決定；分車規則見
+//           autoArrangePrecept.js）。被佔的車後續步驟不會再被選為目標。
+//           勾 fillPrecept：專車空位開放——先補「同班其餘的人整班坐得下」的（Step 2.5），
+//           之後只有其他車坐不下時才讓別班的人補進去。
 //   Step 1  關係連結群組（跨班）優先放置 — 大群組先、tightest fit
 //   Step 2  建立 host+guest bundle（每位 host 學員與其所有訪客為原子單位）
 //   Step 3  班級聚合：每班所有 bundle 一起決定主車，整班可塞 → 全進；
@@ -37,12 +39,20 @@ function autoArrange(largePeople, carCount, seats, relGroups, options = {}) {
   const regLookup    = Object.fromEntries(largePeople.map(r => [r.registration_id, r]))
 
   const placed       = new Set()
-  // 三皈五戒專車對自動補位回 0 空位（鎖死）；Step 0 自己用 push 直接放，不經 avail
-  const avail        = car => car.isPreceptCar ? 0 : car.seats - car.members.length
+  const fillPrecept  = !!options.fillPrecept
+  const preceptLeft  = new Set()  // Step 0 裝不下的皈戒群組：已警示，留給師父手動安排，不再自動排到別台
+  const seatsLeft    = car => car.seats - car.members.length
+  // 三皈五戒專車預設對自動補位回 0 空位（鎖死）；勾 fillPrecept 才開放
+  const avail        = car => car.isPreceptCar && !fillPrecept ? 0 : seatsLeft(car)
+  const maxOf        = list => list.reduce((a, b) => avail(a) >= avail(b) ? a : b)
+  // 一般車優先；一般車都沒有合適的，才輪到（開放補位的）專車
+  const regularFirst = list => { const reg = list.filter(c => !c.isPreceptCar); return reg.length > 0 ? reg : list }
+  const carsWithRoom = n => regularFirst(cars.filter(c => avail(c) >= n))
   const maxAvailCar  = () => {
     const free = cars.filter(c => !c.isPreceptCar)
-    if (free.length === 0) return cars[0]
-    return free.reduce((a, b) => avail(a) >= avail(b) ? a : b)
+    if (free.length === 0) return maxOf(cars)
+    const best = maxOf(free)
+    return avail(best) > 0 || !fillPrecept ? best : maxOf(cars)
   }
   const placeRegIds  = (car, regIds) => {
     for (const rid of regIds) { car.members.push(rid); placed.add(rid) }
@@ -50,54 +60,26 @@ function autoArrange(largePeople, carCount, seats, relGroups, options = {}) {
 
   // ── Step 0: 三皈五戒群組獨佔車 ────────────────────────────────
   if (options.groupPrecept) {
-    const preceptRegIds = new Set()
-    // 1) 直接是 precept 的學員
-    for (const r of studentLarge) {
-      if (getPreceptLevel(r)) preceptRegIds.add(r.registration_id)
-    }
-    // 2) 同 rel group 連動：rel group 內任一人是 precept → 整組打包
-    for (const rg of relGroups) {
-      const memberRegs = (rg.relationship_members ?? [])
-        .map(m => studentToReg[m.student_id])
-        .filter(Boolean)
-      const hasPrecept = memberRegs.some(r => preceptRegIds.has(r.registration_id))
-      if (hasPrecept) {
-        for (const r of memberRegs) preceptRegIds.add(r.registration_id)
-      }
-    }
-    // 3) 親友：host 是 precept → 訪客打包
-    for (const guest of guestLarge) {
-      const host = findGuestHost(guest, studentLarge)
-      if (host && preceptRegIds.has(host.registration_id)) {
-        preceptRegIds.add(guest.registration_id)
-      }
-    }
-
-    if (preceptRegIds.size > 0) {
-      const seatPerCar = Number(seats)
-      const carsNeeded = Math.max(1, Math.ceil(preceptRegIds.size / seatPerCar))
-      const dedicated  = Math.min(carsNeeded, cars.length)
-
-      let remaining = [...preceptRegIds]
-      for (let i = 0; i < dedicated; i++) {
-        const car = cars[i]
-        car.isPreceptCar = true
-        car.car_name     = `${car.car_name}（皈戒專車）`
-        const take = remaining.slice(0, car.seats)
-        remaining  = remaining.slice(car.seats)
-        for (const rid of take) { car.members.push(rid); placed.add(rid) }
-      }
-
-      if (remaining.length > 0) {
-        warnings.push({
-          kind: 'precept_overflow',
-          regIds: remaining,
-          size: remaining.length,
-          message: `三皈五戒群組共 ${preceptRegIds.size} 人，目前 ${cars.length} 台車獨佔仍有 ${remaining.length} 人塞不下（請加開車次，或關閉皈戒同車選項）`,
-        })
-      } else if (carsNeeded > cars.length) {
-        // 理論上不會走到（remaining 為 0 表示已塞完）
-      }
+    const units = buildPreceptUnits({ studentLarge, guestLarge, relGroups, studentToReg })
+    const { cars: packed, left, total } = arrangePreceptCars(units, {
+      carCount: cars.length,
+      seats: Number(seats),
+      otherCount: largePeople.length - units.reduce((n, u) => n + u.regIds.length, 0),
+    })
+    packed.forEach((regIds, i) => {
+      cars[i].isPreceptCar = true
+      cars[i].car_name     = `${cars[i].car_name}（皈戒專車）`
+      placeRegIds(cars[i], regIds)
+    })
+    if (left.length > 0) {
+      const regIds = left.flatMap(u => u.regIds)
+      regIds.forEach(id => preceptLeft.add(id))
+      warnings.push({
+        kind: 'precept_overflow',
+        regIds,
+        size: regIds.length,
+        message: `三皈五戒群組共 ${total} 人，目前 ${packed.length} 台專車仍有 ${regIds.length} 人無法整組安置（請加開車次、手動安排，或關閉皈戒同車選項）`,
+      })
     }
   }
 
@@ -115,8 +97,22 @@ function autoArrange(largePeople, carCount, seats, relGroups, options = {}) {
   relUnits.sort((a, b) => b.regIds.length - a.regIds.length)
 
   for (const unit of relUnits) {
+    // 已被 Step 0 或前一個關係群組放好的人不重複放（同一人只能在一台車）
+    const todo = unit.regIds.filter(rid => !placed.has(rid))
+    if (todo.length === 0 || todo.some(rid => preceptLeft.has(rid))) continue
+    if (todo.length < unit.regIds.length) {
+      const car = cars.find(c => unit.regIds.some(rid => c.members.includes(rid)))
+      if (seatsLeft(car) >= todo.length) { placeRegIds(car, todo); continue }
+      warnings.push({
+        kind: 'rel_group_no_seat',
+        regIds: todo,
+        size: todo.length,
+        message: `關係群組「${unit.name}」有人已在「${car.car_name}」，其餘 ${todo.length} 人坐不下，請手動調整`,
+      })
+      continue
+    }
     // tightest fit：找剩餘空位最接近 unit.size 的車（避免浪費大車空間）
-    const fits = cars.filter(c => avail(c) >= unit.regIds.length)
+    const fits = carsWithRoom(unit.regIds.length)
     if (fits.length > 0) {
       const target = fits.reduce((a, b) => avail(a) <= avail(b) ? a : b)
       placeRegIds(target, unit.regIds)
@@ -190,6 +186,7 @@ function autoArrange(largePeople, carCount, seats, relGroups, options = {}) {
     noteGroups.sort((a, b) => b.length - a.length)
 
     for (const group of noteGroups) {
+      if (group.some(rid => preceptLeft.has(rid))) continue
       // (1) 任一人已被 Step 0 放進皈戒車 → 整組塞同台皈戒車
       const preceptCar = cars.find(c => c.isPreceptCar && group.some(rid => c.members.includes(rid)))
       if (preceptCar) {
@@ -244,7 +241,7 @@ function autoArrange(largePeople, carCount, seats, relGroups, options = {}) {
       }
 
       // (3) 都未放 → tightest fit
-      const fits = cars.filter(c => avail(c) >= group.length)
+      const fits = carsWithRoom(group.length)
       if (fits.length > 0) {
         const target = fits.reduce((a, b) => avail(a) <= avail(b) ? a : b)
         placeRegIds(target, group)
@@ -287,9 +284,9 @@ function autoArrange(largePeople, carCount, seats, relGroups, options = {}) {
 
   // pinned bundle 的訪客直接跟到 host 的車（rel 學員的親友連坐）
   for (const b of bundles.filter(x => x.pinnedCar)) {
-    const guestRegIds = b.regIds.slice(1)
+    const guestRegIds = b.regIds.slice(1).filter(rid => !placed.has(rid))
     if (guestRegIds.length === 0) continue
-    if (avail(b.pinnedCar) >= guestRegIds.length) {
+    if (seatsLeft(b.pinnedCar) >= guestRegIds.length) {
       placeRegIds(b.pinnedCar, guestRegIds)
     } else {
       // pinned 車塞不下訪客 → 不切 bundle（訪客留 unassigned，發警示讓師父手動處理）
@@ -303,7 +300,7 @@ function autoArrange(largePeople, carCount, seats, relGroups, options = {}) {
   }
 
   // ── Step 3: 班級聚合 ─────────────────────────────────────
-  const freeBundles = bundles.filter(b => !b.pinnedCar)
+  const freeBundles = bundles.filter(b => !b.pinnedCar && !preceptLeft.has(b.hostRegId))
   const classBundleMap = {}
   for (const b of freeBundles) {
     if (!classBundleMap[b.className]) classBundleMap[b.className] = []
@@ -329,18 +326,30 @@ function autoArrange(largePeople, carCount, seats, relGroups, options = {}) {
   })
 
   // 主車決策：優先有同班學員的車中剩餘空位最多者 → 退而求其次 max-avail
-  const findMainCar = (className) => {
-    const candidates = cars.filter(c => carHasClassMember(c, className) && avail(c) > 0)
-    if (candidates.length > 0) {
-      return candidates.reduce((a, b) => avail(a) >= avail(b) ? a : b)
+  // 開放補位時：一般車裝不下整班、專車裝得下 → 改用專車（避免拆班）
+  const findMainCar = (className, total) => {
+    const sameClass = cars.filter(c => !c.isPreceptCar && carHasClassMember(c, className) && avail(c) > 0)
+    const main = sameClass.length > 0 ? maxOf(sameClass) : maxAvailCar()
+    if (!fillPrecept || avail(main) >= total) return main
+    const whole = cars.filter(c => c.isPreceptCar && avail(c) >= total)
+    return whole.length > 0 ? maxOf(whole) : main
+  }
+
+  // Step 2.5（只在開放補位時）：專車上已有同班的人，且該班其餘的人整班坐得下 → 補進專車
+  if (fillPrecept) {
+    for (const cls of classEntries) {
+      const car = cars.find(c => c.isPreceptCar && carHasClassMember(c, cls.className) && avail(c) >= cls.total)
+      if (!car) continue
+      for (const u of cls.units) placeRegIds(car, u.regIds)
+      cls.done = true
     }
-    return maxAvailCar()
   }
 
   const spilloverUnits = []  // { unit, originClass }
 
   for (const cls of classEntries) {
-    const mainCar = findMainCar(cls.className)
+    if (cls.done) continue
+    const mainCar = findMainCar(cls.className, cls.total)
     if (avail(mainCar) <= 0) {
       cls.units.forEach(u => spilloverUnits.push({ unit: u, originClass: cls.className }))
       continue
@@ -379,9 +388,7 @@ function autoArrange(largePeople, carCount, seats, relGroups, options = {}) {
 
   for (const { unit, originClass } of spilloverUnits) {
     // (a) 同班已有成員 + 空位足夠
-    const sameClassCar = cars.find(c =>
-      avail(c) >= unit.size && carHasClassMember(c, originClass)
-    )
+    const sameClassCar = carsWithRoom(unit.size).find(c => carHasClassMember(c, originClass))
     if (sameClassCar) { placeRegIds(sameClassCar, unit.regIds); continue }
 
     // (b) max-avail 車
@@ -400,8 +407,8 @@ function autoArrange(largePeople, carCount, seats, relGroups, options = {}) {
 
   // ── Step 5: 孤兒訪客（findGuestHost 找不到 host） ────────────
   for (const guest of guestLarge) {
-    if (placed.has(guest.registration_id)) continue
-    const target = cars.find(c => avail(c) > 0)
+    if (placed.has(guest.registration_id) || preceptLeft.has(guest.registration_id)) continue
+    const target = carsWithRoom(1)[0]
     if (target) {
       placeRegIds(target, [guest.registration_id])
     } else {

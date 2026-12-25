@@ -6,7 +6,7 @@ import SmallCarPickerModal from './SmallCarPickerModal'
 // 大車排車：設定列＋警示＋即時看板＋車輛卡片（含多選移到小車）＋未分配
 export default function LargeCarList({
   direction, cars, carCount, setCarCount, seatsPerCar, setSeatsPerCar,
-  groupPrecept, setGroupPrecept, handleAutoArrange, handleCopyToOtherDir, setCars,
+  groupPrecept, setGroupPrecept, fillPrecept, setFillPrecept, handleAutoArrange, handleCopyToOtherDir, setCars,
   regMap, guestInfoMap, guestsNeedFollowup, autoArrangeWarnings, setAutoArrangeWarnings,
   allMonks, smallCarMonks, finalSmallGroups, unassigned,
   movePerson, toggleLeader, unassignMonkAllCars, assignMonkToLargeCar, updateCarName,
@@ -58,7 +58,8 @@ export default function LargeCarList({
             className="w-20 border rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
           />
         </label>
-        <label className="flex items-center gap-2 text-sm text-emerald-800 bg-emerald-50 border border-emerald-300 rounded-lg px-3 py-2 self-end cursor-pointer select-none">
+        <div className="text-sm text-emerald-800 bg-emerald-50 border border-emerald-300 rounded-lg px-3 py-2 self-end space-y-1.5">
+        <label className="flex items-center gap-2 cursor-pointer select-none">
           <input
             type="checkbox"
             checked={groupPrecept}
@@ -66,8 +67,28 @@ export default function LargeCarList({
             className="accent-emerald-600"
           />
           <span>優先將三皈五戒學員及其親友編入同一車</span>
-          <span className="text-xs text-emerald-600">（行程獨立，不自動補位）</span>
         </label>
+        {groupPrecept && (
+          <div className="border-t border-emerald-200 pt-1.5 pl-6">
+            <label className="flex items-center gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={fillPrecept}
+                onChange={e => setFillPrecept(e.target.checked)}
+                className="accent-emerald-600"
+              />
+              <span>專車有空位時，讓其他人補進去（先補同班的人）</span>
+            </label>
+            {!fillPrecept && (
+              <p className={`text-xs mt-1 ${Number(carCount) === 1 ? 'text-red-600 font-medium' : 'text-emerald-600'}`}>
+                {Number(carCount) === 1
+                  ? '⚠️ 只有一台車：沒打勾的話，其他人都不會自動排進來'
+                  : '沒打勾：專車只坐三皈五戒學員、親友與指定同車的人，空位保留'}
+              </p>
+            )}
+          </div>
+        )}
+        </div>
         <button
           onClick={handleAutoArrange}
           className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 transition-colors font-medium self-end"

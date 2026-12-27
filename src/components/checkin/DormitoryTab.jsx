@@ -1,6 +1,6 @@
-// 領隊報到頁「寮區」頁籤（唯讀，無報到勾選功能）：依 dormitory_room 分組顯示
+// 領隊報到頁「寮區」頁籤（唯讀，無報到勾選功能）：依寮房分組，床位標在姓名前
 import { getMemberName, isGuest, formatMemberClasses } from '../../lib/checkinHelpers'
-import { groupMembersByDormitory } from '../../lib/checkinGrouping'
+import { groupMembersByDormitory, splitDormitoryRoom } from '../../lib/dormitoryGrouping'
 
 export default function DormitoryTab({ members }) {
   const groups = groupMembersByDormitory(members)
@@ -21,8 +21,13 @@ export default function DormitoryTab({ members }) {
               {isUnassigned ? g.label : `🛏 ${g.label}`}
             </div>
             <div className="divide-y">
-              {g.members.map(m => (
+              {g.members.map(m => {
+                const { bed } = splitDormitoryRoom(m.registrations?.dormitory_room)
+                return (
                 <div key={m.registration_id} className="flex items-center gap-3 px-4 py-2.5">
+                  {bed && (
+                    <span className="text-xs font-semibold bg-sky-100 text-sky-800 rounded px-2 py-0.5 shrink-0">{bed}</span>
+                  )}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="text-sm font-medium text-gray-700 truncate">{getMemberName(m)}</span>
@@ -35,7 +40,8 @@ export default function DormitoryTab({ members }) {
                     )}
                   </div>
                 </div>
-              ))}
+                )
+              })}
             </div>
           </div>
         )

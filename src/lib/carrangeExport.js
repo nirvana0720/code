@@ -14,7 +14,7 @@ const COLUMN = {
   序號: { width: 8 }, 車次: { width: 11 }, 車號: { width: 15 }, 說明: { width: 16, left: true },
   姓名: { width: 23, left: true }, 班級: { width: 17, left: true, hidden: true }, 組別: { width: 11, hidden: true },
   身份別: { width: 10 }, 電話: { width: 20 }, 去程: { width: 8 }, 回程: { width: 8 },
-  去程方式: { width: 24 }, 回程方式: { width: 24 }, 寮號: { width: 18 }, 備註: { width: 36, left: true },
+  去程方式: { width: 24 }, 回程方式: { width: 24 }, 寮號: { width: 19 }, 備註: { width: 35, left: true },
   上午坡務位置: { width: 20, left: true }, 下午坡務位置: { width: 20, left: true },
 }
 const toColumns = headers => headers.map(header => ({ header, width: 14, ...COLUMN[header] }))

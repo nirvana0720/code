@@ -3,7 +3,9 @@
 //
 // 工作表描述：{ name, cols: [{ width, hidden }], rows: [{ height, cells: [{ v, s }] }], merges: ['A1:C1'],
 //   freeze: { row, col }, autoFilter: 'A1:H20', titleRows: [1, 3], titleCols: 2, landscape, fitWidth }
-// 樣式代號 s 見 STYLE；v 是數字才存成數字，其餘一律存成文字（學員編號、電話不會變形）。
+// 樣式代號 s 見 STYLE；v 是數字才存成數字，其餘一律存成文字。
+// 儲存格格式：數字或符號開頭的文字（學員編號、電話）設「文字」才不會變形；空白與其他內容設「通用格式」，
+// 使用者才能直接在空白格打公式（「文字」格式的儲存格會把公式原樣顯示）。
 import { zipSync, strToU8 } from 'fflate'
 
 export const STYLE = { none: 0, left: 1, center: 2, header: 3, title: 4, subtitle: 5 }
@@ -28,21 +30,27 @@ export function colName(n) {
 }
 
 const font = (size, bold) => `<font>${bold ? '<b/>' : ''}<sz val="${size}"/><name val="${FONT}"/><family val="4"/><charset val="136"/></font>`
-const xf = (fontId, fillId, borderId, h) =>
-  `<xf numFmtId="49" fontId="${fontId}" fillId="${fillId}" borderId="${borderId}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${h}" vertical="center" wrapText="1"/></xf>`
+const xf = (fontId, fillId, borderId, h, numFmtId = 49) =>
+  `<xf numFmtId="${numFmtId}" fontId="${fontId}" fillId="${fillId}" borderId="${borderId}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${h}" vertical="center" wrapText="1"/></xf>`
 const side = t => `<${t} style="thin"><color rgb="FF000000"/></${t}>`
 
 const STYLES_XML = `${HEAD}<styleSheet xmlns="${NS}">`
-  + `<fonts count="4">${font(14)}${font(14, true)}${font(20, true)}<font><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts>`
+  // 第 0 個字型一定要是 Calibri 11：Excel 用它當欄寬的單位，換成 14 級會讓每一欄變寬、列印時整張縮小
+  + `<fonts count="4"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font>${font(14)}${font(14, true)}${font(20, true)}</fonts>`
   + '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9D9D9"/><bgColor indexed="64"/></patternFill></fill></fills>'
   + `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${['left', 'right', 'top', 'bottom'].map(side).join('')}<diagonal/></border></borders>`
-  + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="3" fillId="0" borderId="0"/></cellStyleXfs>'
-  + `<cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1"/>${xf(0, 0, 1, 'left')}${xf(0, 0, 1, 'center')}${xf(1, 2, 1, 'center')}${xf(2, 0, 0, 'center')}${xf(0, 0, 0, 'center')}</cellXfs>`
+  + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+  + `<cellXfs count="8"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1"/>${xf(1, 0, 1, 'left')}${xf(1, 0, 1, 'center')}${xf(2, 2, 1, 'center')}${xf(3, 0, 0, 'center')}${xf(1, 0, 0, 'center')}${xf(1, 0, 1, 'left', 0)}${xf(1, 0, 1, 'center', 0)}</cellXfs>`
   + '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'
 
+// 對應的「通用格式」樣式（cellXfs 第 6、7 個）
+const GENERAL = { [STYLE.left]: 6, [STYLE.center]: 7 }
+const keepAsText = v => typeof v !== 'number' && /^[\s\d=+\-@.,(]/.test(String(v ?? ''))
+
 function cellXml(cell, ref) {
-  const s = cell?.s ?? STYLE.none
   const v = cell?.v
+  const base = cell?.s ?? STYLE.none
+  const s = keepAsText(v) ? base : (GENERAL[base] ?? base)
   if (v === undefined || v === null || v === '') return `<c r="${ref}" s="${s}"/>`
   if (typeof v === 'number' && Number.isFinite(v)) return `<c r="${ref}" s="${s}"><v>${v}</v></c>`
   return `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`

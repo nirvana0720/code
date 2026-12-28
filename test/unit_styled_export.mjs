@@ -34,6 +34,7 @@ test('時間用台北時間 24 小時制；同一天的日期只寫一次', () =
 })
 test('太長會算成兩行；欄號與工作表名稱', () => {
   assert.equal(lineCount('短', 20), 1)
+  for (const r of ['九樓禪堂05-02', '法藏苑B1013-2']) assert.equal(lineCount(r, 19), 1)
   assert.equal(lineCount('這是一段很長很長很長很長的備註', 20), 3)
   assert.equal(colName(27), 'AA')
   assert.deepEqual(uniqueSheetNames(['a/b', 'ab', '']), ['ab', 'ab(2)', '工作表'])
@@ -43,6 +44,16 @@ test('學員編號、電話是文字；特殊符號不會弄壞檔案；= 開頭
   const ws = read([s]).Sheets['A&B']
   assert.equal(ws.A2.t, 's'); assert.equal(ws.A2.v, '012345678')
   assert.equal(ws.B2.v, '=1+1 <&">'); assert.equal(ws.B2.f, undefined)
+})
+test('空白格與姓名是通用格式（可直接打公式），學員編號、電話維持文字格式', () => {
+  const s = dataSheet({ name: 'A', columns: ['編號', '姓名', '電話', '備註'].map(header => ({ header })), data: [['012345678', '測試甲', '0910-228-110', '']] })
+  const files = unzipSync(buildXlsx([s]))
+  const sheet = strFromU8(files['xl/worksheets/sheet1.xml'])
+  const xfs = strFromU8(files['xl/styles.xml']).split('<cellXfs')[1].match(/<xf [^>]*>/g)
+  const fmt = ref => xfs[Number(sheet.match(new RegExp(`<c r="${ref}" s="(\\d+)"`))[1])].match(/numFmtId="(\d+)"/)[1]
+  assert.deepEqual(['A2', 'B2', 'C2', 'D2'].map(fmt), ['49', '0', '49', '0'])
+  // 每一種樣式都要用標楷體（字型 0 是 Calibri，只給欄寬當單位）
+  assert.ok(xfs.slice(1).every(x => !x.includes('fontId="0"')))
 })
 test('分車名單：學員電話帶出、班級組別隱藏、A4 橫式', () => {
   const reg = { registration_id: 'a', student_id: '900000001', students: { name: '測試甲', phone: '0910228110', student_classes: [{ class_name: '日間初級班', group_name: '男1組' }] }, answers: { transport_up: '搭精舍車（大車）', transport_down: '搭精舍車（大車）' } }
@@ -56,6 +67,10 @@ test('分車名單：學員電話帶出、班級組別隱藏、A4 橫式', () =>
   assert.equal(row[header.indexOf('班級')], '日間初級班')
   assert.deepEqual(header.filter((_, i) => sheet.cols[i].hidden), ['班級', '組別'])
   const xml = strFromU8(unzipSync(buildXlsx([sheet]))['xl/worksheets/sheet1.xml'])
+  // 欄寬單位以 Calibri 11 計（7 像素＋5）；A4 橫式可印寬度約 1045 像素，不必縮小就放得下
+  const px = sheet.cols.filter(c => !c.hidden).reduce((n, c) => n + c.width * 7 + 5, 0)
+  assert.ok(px <= 1045, `寬 ${px}`)
+  assert.match(strFromU8(unzipSync(buildXlsx([sheet]))['xl/styles.xml']), /<fonts count="4"><font><sz val="11"\/><name val="Calibri"/)
   assert.ok(xml.includes('paperSize="9" orientation="landscape" fitToWidth="1"'))
 })
 test('坡務總表：人數是實際排入的人數，不是名額；性別不明另外註明', () => {

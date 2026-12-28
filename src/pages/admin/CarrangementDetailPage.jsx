@@ -822,7 +822,7 @@ export default function CarrangementDetailPage() {
     exportCarrangement({
       event, regs, regMap, allMonks, choreLocations,
       dateKeysAll, carsByDir, orphanByDir, smallOverridesByDir, otherDateCarsByDir,
-      smallPreDepartByDir, smallLateReturnByDir,
+      smallPreDepartByDir, smallLateReturnByDir, headLeaderRegId,
     })
   }
 

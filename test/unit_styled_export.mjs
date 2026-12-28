@@ -6,6 +6,7 @@ import { formatPhone, formatDateTime, formatDateRange, nameInTwoLines } from '..
 import { buildXlsx, uniqueSheetNames, colName } from '../src/lib/styledXlsx/writer.js'
 import { lineCount, dataSheet, groupedPrintSheet } from '../src/lib/styledXlsx/table.js'
 import { buildCarrangementSheets } from '../src/lib/carrangeExport.js'
+import { withoutRideNote } from '../src/lib/carNoteText.js'
 import { buildChoreListSheets, buildChoreRosterSheets } from '../src/lib/choreExport.js'
 import { buildStudentSheet } from '../src/lib/studentExport.js'
 
@@ -72,6 +73,27 @@ test('分車名單：學員電話帶出、班級組別隱藏、A4 橫式', () =>
   assert.ok(px <= 1045, `寬 ${px}`)
   assert.match(strFromU8(unzipSync(buildXlsx([sheet]))['xl/styles.xml']), /<fonts count="5"><font><sz val="11"\/><name val="Calibri"/)
   assert.ok(xml.includes('paperSize="9" orientation="landscape" fitToWidth="1"'))
+})
+test('備註拿掉「跟誰同車」，其他內容與「不要同車」都保留', () => {
+  for (const n of ['與測試甲同車', '和測試甲同車', '測試甲同車', '與測試甲、測試乙共乘', '希望和測試甲一起坐', '車位與測試甲共乘', '跟測試甲同一台車，謝謝'.slice(0, 8)]) assert.equal(withoutRideNote(n), '', n)
+  assert.equal(withoutRideNote('與測試甲', new Set(['測試甲'])), '')
+  assert.equal(withoutRideNote('和氣組長'), '和氣組長')
+  assert.equal(withoutRideNote('可參加法會/和測試甲同車'), '可參加法會')
+  assert.equal(withoutRideNote('膝蓋不好，希望坐前排，並與母親同車'), '膝蓋不好，希望坐前排')
+  assert.equal(withoutRideNote('膝蓋不好與測試甲同車'), '膝蓋不好')
+  assert.equal(withoutRideNote('與測試甲同車、素食'), '素食')
+  assert.equal(withoutRideNote('與測試甲同車同寮'), '與測試甲同寮')
+  for (const n of ['不要與測試甲同車', '與測試甲同寮', '會暈車', '測試甲親友', '素食', '']) assert.equal(withoutRideNote(n), n, n)
+})
+test('總領隊在備註寫「總領隊」，並排在領隊最前面；一般領隊不變', () => {
+  const reg = (id, note) => ({ registration_id: id, student_id: id, students: { name: id, student_classes: [] }, answers: { transport_up: '搭精舍車（大車）', transport_down: '搭精舍車（大車）', note_to_temple: note } })
+  const regs = [reg('a', '與c同車'), reg('b'), reg('c')]
+  const [sheet] = buildCarrangementSheets({
+    event: { name: '測試' }, regs, regMap: Object.fromEntries(regs.map(r => [r.registration_id, r])), allMonks: [], choreLocations: {}, dateKeysAll: [null],
+    carsByDir: { up: [{ car_name: '第一車', members: ['a', 'b', 'c'], leaders: ['a', 'b'] }], down: [] }, orphanByDir: {}, smallOverridesByDir: {}, headLeaderRegId: 'b',
+  })
+  const [, , header, ...rows] = rowsOf(sheet)
+  assert.deepEqual(rows.map(r => [r[header.indexOf('姓名')], r[header.indexOf('備註')]]), [['b', '總領隊'], ['a', '領隊'], ['c', '']])
 })
 test('小車分區：同車合併、外框粗線、換頁不切開同一台車', () => {
   const columns = [{ header: '序號', width: 8 }, { header: '車次', width: 12 }, { header: '車號', width: 15 }, { header: '姓名', width: 23 }, { header: '班級', width: 17, hidden: true }]

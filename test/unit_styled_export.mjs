@@ -1,0 +1,84 @@
+// 職責：匯出 Excel 格式（電話、欄寬換行、工作表描述、xlsx 內容）的單元測試（純函式；資料皆為假資料）
+import assert from 'node:assert/strict'
+import * as XLSX from '@e965/xlsx'
+import { unzipSync, strFromU8 } from 'fflate'
+import { formatPhone, formatDateTime, formatDateRange, nameInTwoLines } from '../src/lib/styledXlsx/format.js'
+import { buildXlsx, uniqueSheetNames, colName } from '../src/lib/styledXlsx/writer.js'
+import { lineCount, dataSheet } from '../src/lib/styledXlsx/table.js'
+import { buildCarrangementSheets } from '../src/lib/carrangeExport.js'
+import { buildChoreListSheets, buildChoreRosterSheets } from '../src/lib/choreExport.js'
+import { buildStudentSheet } from '../src/lib/studentExport.js'
+
+let pass = 0, fail = 0
+function test(name, fn) {
+  try { fn(); pass++; console.log('✅ ' + name) }
+  catch (e) { fail++; console.log('❌ ' + name + '\n   ' + e.message) }
+}
+const rowsOf = sheet => sheet.rows.map(r => r.cells.map(c => c.v))
+const read = sheets => XLSX.read(buildXlsx(sheets), { type: 'array' })
+
+test('手機統一成 0910-228-110；市話與不完整號碼不動', () => {
+  for (const v of ['0910228110', '0910-228-110', '0910 228110', '+886910228110']) assert.equal(formatPhone(v), '0910-228-110')
+  assert.equal(formatPhone('03-9334423'), '03-9334423')
+  assert.equal(formatPhone('091022811'), '091022811')
+  assert.equal(formatPhone(null), '')
+})
+test('親友說明移到姓名第 2 行；其他姓名不變', () => {
+  assert.equal(nameInTwoLines('測試戊（測試甲 親友）'), '測試戊\n（測試甲 親友）')
+  for (const n of ['測試甲', '測試己（法名）', '']) assert.equal(nameInTwoLines(n), n)
+})
+test('時間用台北時間 24 小時制；同一天的日期只寫一次', () => {
+  assert.equal(formatDateTime('2026-12-10T16:05:00Z'), '2026/12/11 00:05')
+  assert.equal(formatDateTime(null), '')
+  assert.equal(formatDateRange('2027-01-14', '2027-01-14'), '2027/01/14')
+})
+test('太長會算成兩行；欄號與工作表名稱', () => {
+  assert.equal(lineCount('短', 20), 1)
+  assert.equal(lineCount('這是一段很長很長很長很長的備註', 20), 3)
+  assert.equal(colName(27), 'AA')
+  assert.deepEqual(uniqueSheetNames(['a/b', 'ab', '']), ['ab', 'ab(2)', '工作表'])
+})
+test('學員編號、電話是文字；特殊符號不會弄壞檔案；= 開頭不變公式', () => {
+  const s = dataSheet({ name: 'A&B', columns: ['學員編號', '備註'].map(header => ({ header })), data: [['012345678', '=1+1 <&">']] })
+  const ws = read([s]).Sheets['A&B']
+  assert.equal(ws.A2.t, 's'); assert.equal(ws.A2.v, '012345678')
+  assert.equal(ws.B2.v, '=1+1 <&">'); assert.equal(ws.B2.f, undefined)
+})
+test('分車名單：學員電話帶出、班級組別隱藏、A4 橫式', () => {
+  const reg = { registration_id: 'a', student_id: '900000001', students: { name: '測試甲', phone: '0910228110', student_classes: [{ class_name: '日間初級班', group_name: '男1組' }] }, answers: { transport_up: '搭精舍車（大車）', transport_down: '搭精舍車（大車）' } }
+  const [sheet] = buildCarrangementSheets({
+    event: { name: '測試', date_start: '2027-01-15' }, regs: [reg], regMap: { a: reg }, allMonks: [], choreLocations: {}, dateKeysAll: [null],
+    carsByDir: { up: [{ car_name: '第一車', members: ['a'] }], down: [] }, orphanByDir: {}, smallOverridesByDir: {},
+  })
+  const [, sub, header, row] = rowsOf(sheet)
+  assert.ok(sub[0].includes('去程 1 人　回程 0 人'))
+  assert.equal(row[header.indexOf('電話')], '0910-228-110')
+  assert.equal(row[header.indexOf('班級')], '日間初級班')
+  assert.deepEqual(header.filter((_, i) => sheet.cols[i].hidden), ['班級', '組別'])
+  const xml = strFromU8(unzipSync(buildXlsx([sheet]))['xl/worksheets/sheet1.xml'])
+  assert.ok(xml.includes('paperSize="9" orientation="landscape" fitToWidth="1"'))
+})
+test('坡務總表：人數是實際排入的人數，不是名額；性別不明另外註明', () => {
+  const chore = { chore_id: 'c', session: '上午', unit: '環保組', leader_name: '測試乙', quota_male: 9, quota_female: 9, chore_date: '2027-01-15' }
+  const members = { 上午: ['male', 'male', 'female', 'unknown'].map((gender, i) => ({ chore_id: 'c', name: '人' + i, gender, car_name: i ? '第二車' : '第一車' })) }
+  const sheets = buildChoreRosterSheets({ name: '測試' }, [chore], members)
+  assert.deepEqual(sheets.map(s => s.name), ['小組長 測試乙', '總領隊總表'])
+  const row = rowsOf(sheets[1])[5]
+  assert.deepEqual(row.slice(2, 6), ['01/15', '上午', 2, 1])
+  assert.ok(row[12].startsWith('第一車：人0\n第二車：人1、人2、人3\n（另有 1 人性別不明'))
+  assert.equal(read(buildChoreListSheets({ name: '測試' }, [chore], members)).SheetNames[0], '上午環保組')
+})
+test('學員名單匯出後，標題與內容能再匯入', () => {
+  const wb = read([buildStudentSheet([
+    { student_id: '900000002', name: '測試丙', phone: '0910228110', active: true, student_classes: [{ class_name: 'A' }, { class_name: 'B' }] },
+    { student_id: '900000001', name: '測試丁', active: false },
+  ])])
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' })
+  assert.equal(rows.length, 2)
+  assert.deepEqual(Object.keys(rows[0]), ['學員編號', '姓名', '班級', '組別', '電話'])
+  assert.equal(rows[0].學員編號, '900000002')
+})
+
+console.log('')
+console.log('=== 匯出格式：' + pass + ' 過、' + fail + ' 沒過 ===')
+if (fail > 0) process.exitCode = 1

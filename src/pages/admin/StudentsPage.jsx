@@ -10,6 +10,7 @@ import AddStudentModal from '../../components/students/AddStudentModal'
 import EditStudentModal from '../../components/students/EditStudentModal'
 import ClassLeadersModal from '../../components/students/ClassLeadersModal'
 import { leaderBadgesByStudent } from '../../lib/classLeaders'
+import { downloadStudentList } from '../../lib/studentExport'
 
 // ── 下載模板 ─────────────────────────────────────────────────
 function downloadTemplate() {
@@ -107,28 +108,8 @@ function parseZhongtaiSheet(workbook, fileName) {
 
 // ── 匯出名單 ─────────────────────────────────────────────────
 async function exportStudents() {
-  const { students: all } = await getAllStudents('')
-  const active = all.filter(s => s.active !== false)
-  active.sort((a, b) => String(a.student_id).localeCompare(String(b.student_id)))
-
-  const rows = [['學員編號', '姓名', '班級', '組別', '電話']]
-  for (const s of active) {
-    if (s.student_classes && s.student_classes.length > 0) {
-      for (const c of s.student_classes) {
-        rows.push([s.student_id, s.name, c.class_name || '', c.group_name || '', s.phone || ''])
-      }
-    } else {
-      rows.push([s.student_id, s.name, '', '', s.phone || ''])
-    }
-  }
-
-  const today = new Date()
-  const ymd = `${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getDate()).padStart(2, '0')}`
-  const ws = XLSX.utils.aoa_to_sheet(rows)
-  ws['!cols'] = [{ wch: 14 }, { wch: 10 }, { wch: 16 }, { wch: 10 }, { wch: 14 }]
-  const wb = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(wb, ws, '學員主檔')
-  XLSX.writeFile(wb, `學員主檔_匯出_${ymd}.xlsx`)
+  const { students } = await getAllStudents('')
+  downloadStudentList(students)
 }
 
 // ── 主頁面 ──────────────────────────────────────────────────

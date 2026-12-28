@@ -5,12 +5,13 @@ import ApprovalBadge from './approval/ApprovalBadge'
 import {
   formatFieldValue, getDisplayName,
   timePeriodLabel, formatSessionTabLabel,
-  resolveSessionAns, exportSessionCSV,
-  SortTh, exportCSV,
+  resolveSessionAns,
+  SortTh,
   parkingKindOf,
   computeDashboardStats,
   computeTempleStats, computeGenericRadioStats,
 } from '../lib/eventDetailHelpers'
+import { exportRegistrations, exportSessionRegistrations } from '../lib/registrationExport'
 import {
   sessionFieldsForPeriod,
   formatSessionAnswer,
@@ -698,30 +699,30 @@ export default function EventRegistrationsTab({ event, setEvent, id, sessions, s
             >
               ＋ 新增訪客
             </button>
-            {/* 多場次：場次視圖 → 場次 CSV */}
+            {/* 多場次：場次視圖 → 匯出本場次 */}
             {event?.multi_session && sessionTab !== 'all' && sessionFilteredRegistrations.length > 0 && (() => {
               const curS = sessions.find(s => s.session_id === sessionTab)
               return (
                 <button
-                  onClick={() => exportSessionCSV(sortedRegistrations, curS, event, sessionFields)}
+                  onClick={() => exportSessionRegistrations(sortedRegistrations, curS, event, sessionFields)}
                   className="bg-green-600 hover:bg-green-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
                 >
-                  ⬇️ 匯出本場次 CSV
+                  ⬇️ 匯出本場次 Excel
                 </button>
               )
             })()}
-            {/* 全部 CSV（非多場次，或多場次全部視圖）*/}
+            {/* 匯出全部（非多場次，或多場次全部視圖）*/}
             {(!event?.multi_session || sessionTab === 'all') && registrations.length > 0 && (
               <button
                 onClick={async () => {
-                  exportCSV(registrations, fields, event, sessions)
+                  exportRegistrations(registrations, fields, event, sessions)
                   await recordExportTime(id)
                   const now = new Date().toISOString()
                   setEvent(ev => ({ ...ev, last_exported_at: now }))
                 }}
                 className="bg-green-600 hover:bg-green-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
               >
-                ⬇️ 匯出 CSV
+                ⬇️ 匯出 Excel
               </button>
             )}
           </div>

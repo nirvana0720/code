@@ -22,7 +22,7 @@ export async function getEventRegistrationsDetail(eventId) {
       late_return_override,
       dormitory_room,
       approval_status,
-      students!student_id ( name, student_classes(class_name, group_name) )
+      students!student_id ( name, phone, student_classes(class_name, group_name) )
     `)
     .eq('event_id', eventId)
     .order('registered_at', { ascending: true })

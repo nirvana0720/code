@@ -49,8 +49,8 @@ import { purgedNoticeText } from '../../lib/eventRetention'
 import {
   STATUS_LABEL, formatFieldValue, getDisplayName,
   timePeriodShort, timePeriodLabel, formatSessionTabLabel,
-  SESSION_LEGACY_KEYS, resolveSessionAns, exportSessionCSV,
-  SortTh, exportCSV,
+  SESSION_LEGACY_KEYS, resolveSessionAns,
+  SortTh,
   BIG_CAR_KEYS, SMALL_CAR_KEYS, classifyTransport,
   computeTransportStats, computePreceptStats, computeDashboardStats,
   normalizePlate, pickRoleField, parkingKindOf,

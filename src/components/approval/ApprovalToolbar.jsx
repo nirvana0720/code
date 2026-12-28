@@ -7,7 +7,7 @@
 import { useState } from 'react'
 import { APPROVAL_STATUS, APPROVAL_STATUSES, APPROVAL_LABEL, normalizeApprovalStatus } from '../../lib/approvalConstants'
 import { setApprovalStatus } from '../../lib/approvalApi'
-import { exportApprovalCSV } from '../../lib/approvalExport'
+import { exportApprovalList } from '../../lib/approvalExport'
 import ApprovalPasteModal from './ApprovalPasteModal'
 
 export default function ApprovalToolbar({ event, registrations, fields, visibleRegs, filter, setFilter, selectedIds, setSelectedIds, isAdmin, onApplied }) {
@@ -87,7 +87,7 @@ export default function ApprovalToolbar({ event, registrations, fields, visibleR
             📋 貼上錄取名單
           </button>
           <button
-            onClick={() => exportApprovalCSV(visibleRegs, fields, event)}
+            onClick={() => exportApprovalList(visibleRegs, fields, event)}
             className="bg-white border border-green-300 text-green-700 hover:bg-green-50 text-xs font-medium px-3 py-1.5 rounded-lg"
           >
             ⬇️ 匯出名單（{visibleRegs.length}）

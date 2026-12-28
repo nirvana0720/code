@@ -12,13 +12,16 @@ import { withoutRideNote } from './carNoteText'
 
 // 各欄寬度（A4 橫式、14 級）。班級、組別列印時不需要，欄位保留但隱藏，要看時在 Excel 取消隱藏即可。
 const COLUMN = {
-  序號: { width: 8 }, 車次: { width: 12 }, 車號: { width: 17 }, 說明: { width: 16, left: true },
-  姓名: { width: 23, left: true }, 班級: { width: 17, left: true, hidden: true }, 組別: { width: 11, hidden: true },
-  身份別: { width: 10 }, 電話: { width: 20 }, 去程: { width: 8 }, 回程: { width: 8 },
-  去程方式: { width: 24 }, 回程方式: { width: 24 }, 寮號: { width: 19 }, 備註: { width: 34, left: true },
+  序號: { width: 7 }, 車次: { width: 11 }, 車號: { width: 16 }, 說明: { width: 16, left: true },
+  姓名: { width: 24, left: true }, 班級: { width: 17, left: true, hidden: true }, 組別: { width: 11, hidden: true },
+  身份別: { width: 11 }, 電話: { width: 19 }, 去程: { width: 7 }, 回程: { width: 7 },
+  去程方式: { width: 24 }, 回程方式: { width: 24 }, 寮號: { width: 21 }, 備註: { width: 35, left: true },
   上午坡務位置: { width: 20, left: true }, 下午坡務位置: { width: 20, left: true },
 }
-const toColumns = headers => headers.map(header => ({ header, width: 14, ...COLUMN[header] }))
+// 依車分區的分頁：車次要放大字和人數，備註讓一點寬度給它
+const GROUPED = { 車次: { width: 15 }, 備註: { width: 28 } }
+const toColumns = (headers, grouped) =>
+  headers.map(header => ({ header, width: 14, ...COLUMN[header], ...(grouped && GROUPED[header]) }))
 
 const classRank = name => {
   if (!name) return [9, 9]
@@ -102,7 +105,7 @@ export function buildCarrangementSheets({ event, regs, regMap, allMonks, choreLo
     ...group,
     name: label, title: `${eventName}　分車名單`,
     subtitle: [label, dateText && `日期：${dateText}`, extra].filter(Boolean).join('　　'),
-    columns: toColumns(headers), data,
+    columns: toColumns(headers, !!group), data,
   })
 
   const regNames = new Set(regs.map(r => r.students?.name ?? r.answers?.guest_name).filter(Boolean))

@@ -1,7 +1,8 @@
 // 職責：把「標題＋欄位＋資料列」排成工作表描述（給 writer.js 用），含欄寬、列高估算與 A4 設定（純函式）
 import { STYLE, THICK, colName } from './writer.js'
 
-const CHAR = 4 / 3 // 標楷體 14 級半形字占的 Excel 欄寬單位（9.33 像素 ÷ 7，全形 ×2）
+// 標楷體 14 級半形字占的 Excel 欄寬單位（全形 ×2）。理論值 1.33，Excel 實際畫出來約寬一成，再留一點餘裕
+const CHAR = 1.5
 const LINE = 19.5 // 14 級一行的高度（點）
 
 const isWide = ch => /[^\u0000-\u00FF\u2009\u202F]/.test(ch)
@@ -11,7 +12,7 @@ export const textWidth = v => Math.max(0, ...String(v ?? '').split('\n')
 
 /** 內容在這個欄寬下會佔幾行（Excel 不會自動撐開合併格與固定列高，所以要自己算） */
 export function lineCount(v, width) {
-  const room = Math.max(1, width - 0.4)
+  const room = Math.max(1, width - 0.6)
   return String(v ?? '').split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(textWidth(line) / room)), 0)
 }
 

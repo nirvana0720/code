@@ -4,7 +4,7 @@ import * as XLSX from '@e965/xlsx'
 import { unzipSync, strFromU8 } from 'fflate'
 import { formatPhone, formatDateTime, formatDateRange, nameInTwoLines } from '../src/lib/styledXlsx/format.js'
 import { buildXlsx, uniqueSheetNames, colName } from '../src/lib/styledXlsx/writer.js'
-import { lineCount, dataSheet } from '../src/lib/styledXlsx/table.js'
+import { lineCount, dataSheet, groupedPrintSheet } from '../src/lib/styledXlsx/table.js'
 import { buildCarrangementSheets } from '../src/lib/carrangeExport.js'
 import { buildChoreListSheets, buildChoreRosterSheets } from '../src/lib/choreExport.js'
 import { buildStudentSheet } from '../src/lib/studentExport.js'
@@ -53,7 +53,7 @@ test('空白格與姓名是通用格式（可直接打公式），學員編號�
   const fmt = ref => xfs[Number(sheet.match(new RegExp(`<c r="${ref}" s="(\\d+)"`))[1])].match(/numFmtId="(\d+)"/)[1]
   assert.deepEqual(['A2', 'B2', 'C2', 'D2'].map(fmt), ['49', '0', '49', '0'])
   // 每一種樣式都要用標楷體（字型 0 是 Calibri，只給欄寬當單位）
-  assert.ok(xfs.slice(1).every(x => !x.includes('fontId="0"')))
+  assert.ok(xfs.slice(1, 9).every(x => !x.includes('fontId="0"')))
 })
 test('分車名單：學員電話帶出、班級組別隱藏、A4 橫式', () => {
   const reg = { registration_id: 'a', student_id: '900000001', students: { name: '測試甲', phone: '0910228110', student_classes: [{ class_name: '日間初級班', group_name: '男1組' }] }, answers: { transport_up: '搭精舍車（大車）', transport_down: '搭精舍車（大車）' } }
@@ -70,8 +70,27 @@ test('分車名單：學員電話帶出、班級組別隱藏、A4 橫式', () =>
   // 欄寬單位以 Calibri 11 計（7 像素＋5）；A4 橫式可印寬度約 1045 像素，不必縮小就放得下
   const px = sheet.cols.filter(c => !c.hidden).reduce((n, c) => n + c.width * 7 + 5, 0)
   assert.ok(px <= 1045, `寬 ${px}`)
-  assert.match(strFromU8(unzipSync(buildXlsx([sheet]))['xl/styles.xml']), /<fonts count="4"><font><sz val="11"\/><name val="Calibri"/)
+  assert.match(strFromU8(unzipSync(buildXlsx([sheet]))['xl/styles.xml']), /<fonts count="5"><font><sz val="11"\/><name val="Calibri"/)
   assert.ok(xml.includes('paperSize="9" orientation="landscape" fitToWidth="1"'))
+})
+test('小車分區：同車合併、外框粗線、換頁不切開同一台車', () => {
+  const columns = [{ header: '序號', width: 8 }, { header: '車次', width: 12 }, { header: '車號', width: 15 }, { header: '姓名', width: 23 }, { header: '班級', width: 17, hidden: true }]
+  const sizes = [4, 1, ...Array(12).fill(4)]
+  const data = sizes.flatMap((n, c) => Array.from({ length: n }, (_, i) => [0, `小車${c + 1}`, `ABC-${c}`, `人${i}`, 'x']))
+  const s = groupedPrintSheet({ name: '小車', title: 't', subtitle: 's', columns, data, groupCols: [1, 2] })
+  assert.ok(s.merges.includes('B4:B7') && s.merges.includes('C4:C7'))
+  assert.equal(s.rows[3].cells[1].v, '小車1\n（4人）')
+  assert.equal(s.rows[4].cells[1].v, '')
+  assert.deepEqual([s.rows[3].cells[0].thick, s.rows[4].cells[0].thick, s.rows[6].cells[3].thick], [5, 4, 10])
+  assert.ok(s.rows[7].height >= 48) // 只有 1 人的車也放得下兩行大字
+  const starts = new Set(); let row = 3
+  for (const n of sizes) { starts.add(row); row += n }
+  assert.ok(s.breaks.length >= 2 && s.breaks.every(b => starts.has(b)))
+  const files = unzipSync(buildXlsx([s]))
+  const xml = strFromU8(files['xl/worksheets/sheet1.xml'])
+  assert.ok(xml.includes(`<brk id="${s.breaks[0]}"`) && xml.includes('fitToPage="0"') && xml.includes(`scale="${s.scale}"`))
+  const used = Math.max(...[...xml.matchAll(/ s="(\d+)"/g)].map(m => +m[1]))
+  assert.ok(used < Number(strFromU8(files['xl/styles.xml']).match(/<cellXfs count="(\d+)"/)[1]))
 })
 test('坡務總表：人數是實際排入的人數，不是名額；性別不明另外註明', () => {
   const chore = { chore_id: 'c', session: '上午', unit: '環保組', leader_name: '測試乙', quota_male: 9, quota_female: 9, chore_date: '2027-01-15' }

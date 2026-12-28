@@ -1,7 +1,7 @@
 // 職責單一：排車頁「匯出分車名單」Excel 產生邏輯（從 CarrangementDetailPage.jsx 搬出）
 // 支援多日回山排車：dateKeysAll 有多個日期時，每個日期各自的大車/小車/其他交通 sheet
 // 名稱加上日期前綴；單日活動 dateKeysAll = [null]，行為與搬出前完全相同。
-import { printSheet } from './styledXlsx/table'
+import { printSheet, groupedPrintSheet } from './styledXlsx/table'
 import { downloadXlsx } from './styledXlsx/writer'
 import { formatPhone, formatDateRange, nameInTwoLines, safeFileName } from './styledXlsx/format'
 import { getName, getClasses, getGuestNote, fieldKeysFor, isLargeCar, isSmallCar, computeSmallGroups, keyFor } from './carrangeHelpers'
@@ -11,10 +11,10 @@ import { regTiming, carTiming } from './tripTiming'
 
 // 各欄寬度（A4 橫式、14 級）。班級、組別列印時不需要，欄位保留但隱藏，要看時在 Excel 取消隱藏即可。
 const COLUMN = {
-  序號: { width: 8 }, 車次: { width: 11 }, 車號: { width: 15 }, 說明: { width: 16, left: true },
+  序號: { width: 8 }, 車次: { width: 12 }, 車號: { width: 17 }, 說明: { width: 16, left: true },
   姓名: { width: 23, left: true }, 班級: { width: 17, left: true, hidden: true }, 組別: { width: 11, hidden: true },
   身份別: { width: 10 }, 電話: { width: 20 }, 去程: { width: 8 }, 回程: { width: 8 },
-  去程方式: { width: 24 }, 回程方式: { width: 24 }, 寮號: { width: 19 }, 備註: { width: 35, left: true },
+  去程方式: { width: 24 }, 回程方式: { width: 24 }, 寮號: { width: 19 }, 備註: { width: 34, left: true },
   上午坡務位置: { width: 20, left: true }, 下午坡務位置: { width: 20, left: true },
 }
 const toColumns = headers => headers.map(header => ({ header, width: 14, ...COLUMN[header] }))
@@ -96,7 +96,9 @@ export function buildCarrangementSheets({ event, regs, regMap, allMonks, choreLo
   const phoneOf = r => formatPhone(r.student_id ? r.students?.phone : r.answers?.guest_phone)
   const eventName = event?.name ?? '活動'
   const eventDate = formatDateRange(event?.date_start, event?.date_end)
-  const makeSheet = (label, dateText, headers, data, extra = '') => printSheet({
+  // group：不同車之間要分區時給的合併設定（見 groupedPrintSheet）
+  const makeSheet = (label, dateText, headers, data, extra = '', group = null) => (group ? groupedPrintSheet : printSheet)({
+    ...group,
     name: label, title: `${eventName}　分車名單`,
     subtitle: [label, dateText && `日期：${dateText}`, extra].filter(Boolean).join('　　'),
     columns: toColumns(headers), data,
@@ -278,7 +280,8 @@ export function buildCarrangementSheets({ event, regs, regMap, allMonks, choreLo
       data.push([seq++, '小車（未指定）', '', nameInTwoLines(getName(r)), clsOf(r), grpOf(r), idOf(r), phone, upV, downV, r.dormitory_room ?? '', parts.filter(Boolean).join('/'), ...choreColsFor(r.registration_id)])
     }
 
-    return data.length > 0 ? makeSheet(label, dateText, headers, data) : null
+    // 車次、車號合併放大，方便現場找車
+    return data.length > 0 ? makeSheet(label, dateText, headers, data, '', { groupCols: [1, 2] }) : null
   }
 
   function buildOtherTransportSheet() {
@@ -330,7 +333,7 @@ export function buildCarrangementSheets({ event, regs, regMap, allMonks, choreLo
         data.push([seq++, car.car_name, car.note ?? '', nameInTwoLines(getName(r)), clsOf(r), grpOf(r), idOf(r), phone, r.dormitory_room ?? '', parts.filter(Boolean).join('/'), ...choreColsFor(r.registration_id)])
       }
     }
-    return data.length > 0 ? makeSheet(`其他日期・${direction === 'up' ? '去程' : '回程'}`, '', headers, data) : null
+    return data.length > 0 ? makeSheet(`其他日期・${direction === 'up' ? '去程' : '回程'}`, '', headers, data, '', { groupCols: [1, 2], bigCols: [1] }) : null
   }
 
   const sheets = []

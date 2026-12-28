@@ -1,5 +1,5 @@
 // 職責：把「標題＋欄位＋資料列」排成工作表描述（給 writer.js 用），含欄寬、列高估算與 A4 設定（純函式）
-import { STYLE, colName } from './writer.js'
+import { STYLE, THICK, colName } from './writer.js'
 
 const CHAR = 4 / 3 // 標楷體 14 級半形字占的 Excel 欄寬單位（9.33 像素 ÷ 7，全形 ×2）
 const LINE = 19.5 // 14 級一行的高度（點）
@@ -64,6 +64,71 @@ export function printSheet({ name, title, subtitle, columns, data, landscape = t
     freeze: { row: 3 },
     titleRows: [1, 3],
   }
+}
+
+// A4 橫式扣掉邊界後可印的範圍（像素／點），留 3% 餘裕給不同印表機
+const PAGE_PX = 1045 * 0.97
+const PAGE_PT = 523 * 0.97
+const GROUP_LINE = 22 // 16 級粗體一行的高度（點）
+
+/**
+ * 依組別（例如每台車）分區的列印名單：組別欄上下合併、字放大，每組外框粗線，換頁時不把同一組切開。
+ * groupCols：要合併的欄（索引）；bigCols：其中要放大加粗的欄。相鄰且這些欄內容相同的列算同一組，
+ * 第一個組別欄會加註人數。
+ */
+export function groupedPrintSheet({ groupCols, bigCols = groupCols, ...input }) {
+  const { columns, data } = input
+  const base = printSheet(input)
+  const headRows = base.rows.length - data.length
+  const keyOf = d => JSON.stringify(groupCols.map(c => d[c]))
+  const groups = []
+  data.forEach((d, i) => {
+    if (i && keyOf(d) === keyOf(data[i - 1])) groups[groups.length - 1].end = i
+    else groups.push({ start: i, end: i })
+  })
+
+  const visible = columns.map((c, i) => (c.hidden ? -1 : i)).filter(i => i >= 0)
+  const first = visible[0], last = visible[visible.length - 1]
+  const rows = base.rows.slice()
+  const merges = base.merges.slice()
+  for (const g of groups) {
+    const size = g.end - g.start + 1
+    const labels = groupCols.map((c, k) => (k ? data[g.start][c] : `${data[g.start][c]}\n（${size}人）`))
+    // 合併格放不下大字時（多半是只有 1 人的車），把這一組的列平均加高
+    const need = Math.max(...groupCols.map((c, k) => bigCols.includes(c)
+      ? lineCount(labels[k], columns[c].width * 14 / 16) * GROUP_LINE + 4
+      : lineCount(labels[k], columns[c].width) * LINE + 4))
+    let total = 0
+    for (let i = g.start; i <= g.end; i++) total += rows[headRows + i].height
+    const extra = Math.max(0, need - total) / size
+    g.height = total + extra * size
+    for (let i = g.start; i <= g.end; i++) {
+      const r = rows[headRows + i]
+      const edge = (i === g.start ? THICK.top : 0) + (i === g.end ? THICK.bottom : 0)
+      rows[headRows + i] = {
+        height: r.height + extra,
+        cells: r.cells.map((c, j) => {
+          const k = groupCols.indexOf(j)
+          const thick = edge + (j === first ? THICK.left : 0) + (j === last ? THICK.right : 0)
+          if (k < 0) return { ...c, thick }
+          return { v: i === g.start ? labels[k] : '', s: bigCols.includes(j) ? STYLE.group : STYLE.center, thick }
+        }),
+      }
+    }
+    if (size > 1) groupCols.forEach(c => merges.push(`${colName(c + 1)}${headRows + g.start + 1}:${colName(c + 1)}${headRows + g.end + 1}`))
+  }
+
+  // 縮放到一頁寬，並在放不下整組的地方換頁
+  const px = visible.reduce((n, i) => n + columns[i].width * 7 + 5, 0)
+  const scale = Math.min(100, Math.floor(PAGE_PX / px * 100))
+  const room = PAGE_PT / (scale / 100) - rows.slice(0, headRows).reduce((n, r) => n + r.height, 0)
+  const breaks = []
+  let used = 0
+  for (const g of groups) {
+    if (used && used + g.height > room) { breaks.push(headRows + g.start); used = 0 }
+    used += g.height
+  }
+  return { ...base, rows, merges, scale, breaks }
 }
 
 /** 給人查詢、篩選的資料表：第 1 列就是標題，可篩選，凍結標題列與前兩欄 */

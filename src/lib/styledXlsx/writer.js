@@ -3,12 +3,16 @@
 //
 // 工作表描述：{ name, cols: [{ width, hidden }], rows: [{ height, cells: [{ v, s }] }], merges: ['A1:C1'],
 //   freeze: { row, col }, autoFilter: 'A1:H20', titleRows: [1, 3], titleCols: 2, landscape, fitWidth }
+//   要指定換頁時改給 { scale, breaks: [第幾列之後換頁] }：Excel 用「調整成幾頁寬」時會忽略手動換頁，兩者只能擇一
+//   cell 另可給 thick（見 THICK）
 // 樣式代號 s 見 STYLE；v 是數字才存成數字，其餘一律存成文字。
 // 儲存格格式：數字或符號開頭的文字（學員編號、電話）設「文字」才不會變形；空白與其他內容設「通用格式」，
 // 使用者才能直接在空白格打公式（「文字」格式的儲存格會把公式原樣顯示）。
 import { zipSync, strToU8 } from 'fflate'
 
-export const STYLE = { none: 0, left: 1, center: 2, header: 3, title: 4, subtitle: 5 }
+export const STYLE = { none: 0, left: 1, center: 2, header: 3, title: 4, subtitle: 5, group: 8 }
+/** 儲存格 thick：哪幾邊畫粗線（可相加） */
+export const THICK = { top: 1, bottom: 2, left: 4, right: 8 }
 
 const FONT = '標楷體'
 const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
@@ -32,15 +36,29 @@ export function colName(n) {
 const font = (size, bold) => `<font>${bold ? '<b/>' : ''}<sz val="${size}"/><name val="${FONT}"/><family val="4"/><charset val="136"/></font>`
 const xf = (fontId, fillId, borderId, h, numFmtId = 49) =>
   `<xf numFmtId="${numFmtId}" fontId="${fontId}" fillId="${fillId}" borderId="${borderId}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${h}" vertical="center" wrapText="1"/></xf>`
-const side = t => `<${t} style="thin"><color rgb="FF000000"/></${t}>`
+const side = (t, style = 'thin') => `<${t} style="${style}"><color rgb="FF000000"/></${t}>`
+
+// 框線：0 無、1 全細線、1＋n 為 THICK 組合 n（1～15）的粗線版
+const BORDERS = ['<border><left/><right/><top/><bottom/><diagonal/></border>',
+  ...Array.from({ length: 16 }, (_, n) =>
+    `<border>${['left', 'right', 'top', 'bottom'].map(t => side(t, n & THICK[t] ? 'thick' : 'thin')).join('')}<diagonal/></border>`)]
+
+// 樣式：每 9 個一組，第 n 組用第 n 種粗線組合；組內順序同 STYLE（6、7 是左、中的「通用格式」版）
+const XF_BLOCK = 9
+const XFS = Array.from({ length: 16 }, (_, n) => {
+  const b = 1 + n
+  return ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1"/>',
+    xf(1, 0, b, 'left'), xf(1, 0, b, 'center'), xf(2, 2, b, 'center'), xf(3, 0, 0, 'center'), xf(1, 0, 0, 'center'),
+    xf(1, 0, b, 'left', 0), xf(1, 0, b, 'center', 0), xf(4, 0, b, 'center')]
+}).flat()
 
 const STYLES_XML = `${HEAD}<styleSheet xmlns="${NS}">`
   // 第 0 個字型一定要是 Calibri 11：Excel 用它當欄寬的單位，換成 14 級會讓每一欄變寬、列印時整張縮小
-  + `<fonts count="4"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font>${font(14)}${font(14, true)}${font(20, true)}</fonts>`
+  + `<fonts count="5"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font>${font(14)}${font(14, true)}${font(20, true)}${font(16, true)}</fonts>`
   + '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9D9D9"/><bgColor indexed="64"/></patternFill></fill></fills>'
-  + `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${['left', 'right', 'top', 'bottom'].map(side).join('')}<diagonal/></border></borders>`
+  + `<borders count="${BORDERS.length}">${BORDERS.join('')}</borders>`
   + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-  + `<cellXfs count="8"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyFont="1"/>${xf(1, 0, 1, 'left')}${xf(1, 0, 1, 'center')}${xf(2, 2, 1, 'center')}${xf(3, 0, 0, 'center')}${xf(1, 0, 0, 'center')}${xf(1, 0, 1, 'left', 0)}${xf(1, 0, 1, 'center', 0)}</cellXfs>`
+  + `<cellXfs count="${XFS.length}">${XFS.join('')}</cellXfs>`
   + '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'
 
 // 對應的「通用格式」樣式（cellXfs 第 6、7 個）
@@ -50,7 +68,7 @@ const keepAsText = v => typeof v !== 'number' && /^[\s\d=+\-@.,(]/.test(String(v
 function cellXml(cell, ref) {
   const v = cell?.v
   const base = cell?.s ?? STYLE.none
-  const s = keepAsText(v) ? base : (GENERAL[base] ?? base)
+  const s = (keepAsText(v) ? base : (GENERAL[base] ?? base)) + XF_BLOCK * (cell?.thick ?? 0)
   if (v === undefined || v === null || v === '') return `<c r="${ref}" s="${s}"/>`
   if (typeof v === 'number' && Number.isFinite(v)) return `<c r="${ref}" s="${s}"><v>${v}</v></c>`
   return `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`
@@ -69,13 +87,14 @@ function sheetXml(sheet, active) {
     `<row r="${i + 1}"${r.height ? ` ht="${r.height}" customHeight="1"` : ''}>${r.cells.map((c, j) => cellXml(c, `${colName(j + 1)}${i + 1}`)).join('')}</row>`).join('')
   const merges = sheet.merges?.length
     ? `<mergeCells count="${sheet.merges.length}">${sheet.merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : ''
-  return `${HEAD}<worksheet xmlns="${NS}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="${ref}"/>`
+  return `${HEAD}<worksheet xmlns="${NS}"><sheetPr><pageSetUpPr fitToPage="${sheet.scale ? 0 : 1}"/></sheetPr><dimension ref="${ref}"/>`
     + `<sheetViews><sheetView workbookViewId="0"${active ? ' tabSelected="1"' : ''}>${pane}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="26"/>`
     + `<cols>${cols}</cols><sheetData>${rows}</sheetData>`
     + (sheet.autoFilter ? `<autoFilter ref="${sheet.autoFilter}"/>` : '') + merges
     + '<printOptions horizontalCentered="1"/><pageMargins left="0.4" right="0.4" top="0.45" bottom="0.55" header="0.25" footer="0.25"/>'
-    + `<pageSetup paperSize="9" orientation="${sheet.landscape ? 'landscape' : 'portrait'}" fitToWidth="${sheet.fitWidth ?? 1}" fitToHeight="0"/>`
+    + `<pageSetup paperSize="9" orientation="${sheet.landscape ? 'landscape' : 'portrait'}"${sheet.scale ? ` scale="${sheet.scale}"` : ` fitToWidth="${sheet.fitWidth ?? 1}" fitToHeight="0"`}/>`
     + '<headerFooter><oddFooter>&amp;C&amp;12第 &amp;P 頁，共 &amp;N 頁</oddFooter></headerFooter>'
+    + (sheet.breaks?.length ? `<rowBreaks count="${sheet.breaks.length}" manualBreakCount="${sheet.breaks.length}">${sheet.breaks.map(r => `<brk id="${r}" max="16383" man="1"/>`).join('')}</rowBreaks>` : '')
     + `<ignoredErrors><ignoredError sqref="${ref}" numberStoredAsText="1"/></ignoredErrors></worksheet>`
 }
 

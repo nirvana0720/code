@@ -2,6 +2,7 @@
 // 從 CarrangementDetailPage.jsx 搬出，避免主檔案繼續肥大
 
 import { isSmallCar, computeSmallGroups, keyFor } from './carrangeHelpers'
+import { viceLeadersFromNote } from './viceLeaders'
 import { isInSlot, isSlotBasedAnswers, resolveSlotBasedAttendSlots } from './attendDateHelpers'
 
 // 分時段活動的時段選項：後台可勾選（events.up_slot_options／down_slot_options），
@@ -52,6 +53,7 @@ export function restoreCarDirection(savedCars, registrations, dir, dateKey, time
       seats:        c.seats,
       members:      (c.car_members ?? []).map(m => m.registration_id),
       leaders:      (c.car_leaders ?? []).map(l => l.registration_id),
+      viceLeaders:  viceLeadersFromNote(c.note),
       access_token: c.access_token ?? '',
       monks:        (c.car_monks ?? []).map(m => m.monk_id),
       preDepart:    c.pre_depart || false,

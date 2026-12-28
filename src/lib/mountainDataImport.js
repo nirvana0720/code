@@ -3,6 +3,7 @@
 // （不用 upsert：registrations 有其他 NOT NULL 欄位，只帶部分欄位 upsert 會在候選插入列檢查階段報錯）
 import * as XLSX from '@e965/xlsx'
 import { supabase } from './supabase'
+import { withSeat } from './seat'
 
 const chunk = (arr, n) => {
   const out = []
@@ -100,6 +101,41 @@ export async function updateVolunteerGroups(eventId, matches) {
     const failed = results.find(r => r.error)
     if (failed) return { success: false, updated, error: failed.error.message }
     updated += batch.length
+  }
+  return { success: true, updated, error: null }
+}
+
+/**
+ * 批次寫入座位（answers.mountain_seat），有給 dormitory_room 的人一併更新寮號。
+ * 寫入前重新讀一次最新的 answers 再合併，避免蓋掉畫面打開之後別人改過的報名內容。
+ * @param {string} eventId
+ * @param {Array<{ registration_id: string, seat: string, dormitory_room?: string }>} matches
+ */
+export async function updateSeats(eventId, matches) {
+  if (!matches || matches.length === 0) {
+    return { success: false, updated: 0, error: '沒有可寫入的資料' }
+  }
+  let updated = 0
+  for (const batch of chunk(matches, 20)) {
+    const { data, error } = await supabase
+      .from('registrations')
+      .select('registration_id, answers')
+      .eq('event_id', eventId)
+      .in('registration_id', batch.map(m => m.registration_id))
+    if (error) return { success: false, updated, error: error.message }
+    const latest = new Map((data || []).map(r => [r.registration_id, r.answers]))
+    const todo = batch.filter(m => latest.has(m.registration_id)) // 期間取消報名的人略過
+    const results = await Promise.all(todo.map(m => {
+      const answers = withSeat(latest.get(m.registration_id), m.seat)
+      const payload = m.dormitory_room
+        ? { dormitory_room: m.dormitory_room, answers: { ...answers, stay_overnight: true } }
+        : { answers }
+      return supabase.from('registrations').update(payload)
+        .eq('registration_id', m.registration_id).eq('event_id', eventId)
+    }))
+    const failed = results.find(r => r.error)
+    if (failed) return { success: false, updated, error: failed.error.message }
+    updated += todo.length
   }
   return { success: true, updated, error: null }
 }

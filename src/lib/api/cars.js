@@ -1,6 +1,7 @@
 // 排車系統（大車／小車／其他日期／override）
 // （由 src/lib/supabase.js 拆出；全站請照舊從 src/lib/supabase.js import）
 import { supabase } from './client'
+import { viceLeadersToNote } from '../viceLeaders'
 
 // ─── 排車系統（後台）────────────────────────────────────────
 
@@ -102,7 +103,7 @@ export async function saveCarArrangement(eventId, largeCars, smallGroups = [], d
       direction,
       service_date: serviceDate,
       time_slot:  timeSlot,
-      note:       c.note || null,
+      note:       viceLeadersToNote(c),   // 大車的 note 記副領隊（見 lib/viceLeaders.js）
       pre_depart: c.preDepart || false,
       late_return: false,  // 大車不適用延後回程（當天接送）
       sort_order: i,

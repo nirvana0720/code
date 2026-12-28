@@ -1,4 +1,5 @@
 import { formatFieldValue } from '../lib/eventDetailHelpers'
+import { SEAT_KEY } from '../lib/seat'
 
 /**
  * 異動明細 Modal — 顯示某筆 audit_log 對應的 answers diff
@@ -53,7 +54,7 @@ export default function DiffDetailModal({ diffModal, fields, onClose }) {
               <p className="text-xs font-semibold text-amber-700 uppercase tracking-wide">已修改的欄位（{changedKeys.length} 項）</p>
               {changedKeys.map(key => {
                 const fieldDef = fields.find(f => f.field_key === key)
-                const label = fieldDef?.field_label ?? key
+                const label = fieldDef?.field_label ?? (key === SEAT_KEY ? '座位' : key)
                 return (
                   <div key={key} className="rounded-xl border-2 border-amber-200 bg-amber-50 p-3">
                     <p className="text-xs font-semibold text-amber-800 mb-2">{label}</p>
@@ -79,7 +80,7 @@ export default function DiffDetailModal({ diffModal, fields, onClose }) {
               <div className="mt-2 space-y-1">
                 {unchangedKeys.filter(k => !['guest_name','host_name','guest_phone'].includes(k)).map(key => {
                   const fieldDef = fields.find(f => f.field_key === key)
-                  const label = fieldDef?.field_label ?? key
+                  const label = fieldDef?.field_label ?? (key === SEAT_KEY ? '座位' : key)
                   return (
                     <div key={key} className="flex items-center gap-2 text-xs text-gray-400 px-1">
                       <span className="w-28 shrink-0">{label}</span>

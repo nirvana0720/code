@@ -1,6 +1,7 @@
 // 職責：報名名單匯出 Excel（一般活動／多場次全部／單一場次）。欄位內容沿用原本的 CSV，改成有格式的 xlsx。
 import { sessionFieldsForPeriod } from './registrationHelpers'
 import { getDisplayName, formatFieldValue, formatSessionTabLabel, resolveSessionAns } from './eventDetailHelpers'
+import { getSeat, hasAnySeat } from './seat'
 import { dataSheet } from './styledXlsx/table'
 import { downloadXlsx } from './styledXlsx/writer'
 import { formatDateTime, nameInTwoLines, safeFileName } from './styledXlsx/format'
@@ -25,15 +26,16 @@ const cellOf = (field, value) => {
 export function buildSessionSheet(sessionRegs, session, sessionFields = []) {
   // 報到時間：讀該場次的 session_checkins（多場次的 registrations.checked_in_at 永遠是 null）
   const fields = sessionFieldsForPeriod(sessionFields, session)
+  const seat = hasAnySeat(sessionRegs)
   const columns = [
-    ...['學員編號', '姓名', '班級', '組別', '寮號', '報名時間', '更新時間', '報到', '報到時間'].map(col),
+    ...['學員編號', '姓名', '班級', '組別', '寮號', ...(seat ? ['座位'] : []), '報名時間', '更新時間', '報到', '報到時間'].map(col),
     ...fields.map(answerCol),
   ]
   const data = sessionRegs.map(r => {
     const ans = r.answers?.sessions?.find(x => x.session_id === session.session_id) ?? {}
     const checkedAt = r.session_checkins?.find(c => c.session_id === session.session_id)?.checked_in_at || null
     return [
-      String(r.student_id ?? '訪客'), nameInTwoLines(getDisplayName(r)), classesOf(r), groupsOf(r), r.dormitory_room ?? '',
+      String(r.student_id ?? '訪客'), nameInTwoLines(getDisplayName(r)), classesOf(r), groupsOf(r), r.dormitory_room ?? '', ...(seat ? [getSeat(r)] : []),
       formatDateTime(r.registered_at), formatDateTime(r.updated_at), checkedAt ? '已報到' : '', formatDateTime(checkedAt),
       ...fields.map(f => cellOf(f, resolveSessionAns(f, ans))),
     ]
@@ -68,15 +70,16 @@ function sessionAttendance(r, sessions, now) {
 /** 整場活動的工作表 */
 export function buildRegistrationSheet(registrations, fields, event, sessions = [], now = new Date()) {
   const isMulti = !!event?.multi_session
+  const seat = hasAnySeat(registrations)
   const columns = [
-    ...['學員編號', '姓名', '班級', '組別', '寮號', '報名時間', '更新時間', '報到時間'].map(col),
+    ...['學員編號', '姓名', '班級', '組別', '寮號', ...(seat ? ['座位'] : []), '報名時間', '更新時間', '報到時間'].map(col),
     ...(isMulti ? ['報到場次數', '缺席場次數', '缺席場次', '報名場次數'].map(col) : []),
     ...fields.map(answerCol),
   ]
   const data = registrations.map(r => {
     const multi = isMulti ? sessionAttendance(r, sessions, now) : null
     return [
-      String(r.student_id ?? '訪客'), nameInTwoLines(getDisplayName(r)), classesOf(r), groupsOf(r), r.dormitory_room ?? '',
+      String(r.student_id ?? '訪客'), nameInTwoLines(getDisplayName(r)), classesOf(r), groupsOf(r), r.dormitory_room ?? '', ...(seat ? [getSeat(r)] : []),
       formatDateTime(r.registered_at), formatDateTime(r.updated_at),
       formatDateTime(multi ? multi.lastCheckin : r.checked_in_at),
       ...(multi ? multi.cols : []),

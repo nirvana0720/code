@@ -8,6 +8,7 @@ export default function PersonRow({ reg, carIdx, cars, smallGroups, onMove, onTo
   const name     = getName(reg)
   const cls      = getClasses(reg).map(c => [c.class_name, c.group_name].filter(Boolean).join(' ')).join('／')
   const isLeader = carIdx >= 0 && (cars[carIdx]?.leaders.includes(reg.registration_id) ?? false)
+  const isVice   = carIdx >= 0 && (cars[carIdx]?.viceLeaders ?? []).includes(reg.registration_id)
   const isGuest  = !reg.student_id
   const preceptBadges = preceptBadgeProps(reg)
 
@@ -59,6 +60,17 @@ export default function PersonRow({ reg, carIdx, cars, smallGroups, onMove, onTo
             className="accent-amber-600"
           />
           領隊
+        </label>
+      )}
+      {carIdx >= 0 && (
+        <label className="flex items-center gap-1 text-xs text-gray-500 cursor-pointer shrink-0 select-none">
+          <input
+            type="checkbox"
+            checked={isVice}
+            onChange={() => onToggleLeader(carIdx, reg.registration_id, 'viceLeaders')}
+            className="accent-amber-600"
+          />
+          副領隊
         </label>
       )}
       <select

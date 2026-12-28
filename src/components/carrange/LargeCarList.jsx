@@ -326,6 +326,11 @@ export default function LargeCarList({
                     領隊：{car.leaders.map(lid => regMap[lid] ? getName(regMap[lid]) : '?').join('、')}
                   </span>
                 )}
+                {(car.viceLeaders ?? []).length > 0 && (
+                  <span className="text-xs text-amber-700 bg-white border border-amber-200 rounded-full px-2 py-0.5">
+                    副領隊：{car.viceLeaders.map(id => regMap[id] ? getName(regMap[id]) : '?').join('、')}
+                  </span>
+                )}
                 {(car.monks ?? []).length > 0 && (
                   <span className="text-xs text-purple-700 bg-purple-50 border border-purple-200 rounded-full px-2 py-0.5">
                     法師：{(car.monks ?? []).map(mid => allMonks.find(m => m.id === mid)?.name ?? '').filter(Boolean).join('、')}

@@ -12,6 +12,7 @@ import {
   computeTempleStats, computeGenericRadioStats,
 } from '../lib/eventDetailHelpers'
 import { exportRegistrations, exportSessionRegistrations } from '../lib/registrationExport'
+import { getSeat, hasAnySeat } from '../lib/seat'
 import {
   sessionFieldsForPeriod,
   formatSessionAnswer,
@@ -24,6 +25,9 @@ export default function EventRegistrationsTab({ event, setEvent, id, sessions, s
   const approvalOn = !!event?.needs_mountain_approval
   const [approvalFilter, setApprovalFilter] = useState('all')
   const [approvalSelected, setApprovalSelected] = useState(new Set())
+  // 座位：有匯入過才提供這一欄，預設顯示
+  const seatOn = hasAnySeat(registrations)
+  const [showSeat, setShowSeat] = useState(true)
   const visibleRegs = approvalOn && approvalFilter !== 'all'
     ? sortedRegistrations.filter(r => (r.approval_status || 'registered') === approvalFilter)
     : sortedRegistrations
@@ -599,6 +603,7 @@ export default function EventRegistrationsTab({ event, setEvent, id, sessions, s
               { key: 'regtime', label: '更新時間', val: showRegTime, set: setShowRegTime },
               // 2026-08-30 改：只有活動勾選「此活動需要住宿安排」（events.has_dormitory）才提供這個切換鈕
               ...(event?.has_dormitory ? [{ key: 'dormroom', label: '寮號', val: showDormRoom, set: setShowDormRoom }] : []),
+              ...(seatOn ? [{ key: 'seat', label: '座位', val: showSeat, set: setShowSeat }] : []),
             ].map(col => (
               <button
                 key={col.key}
@@ -796,6 +801,7 @@ export default function EventRegistrationsTab({ event, setEvent, id, sessions, s
                 {showCheckin && <SortTh label="報到" colKey="checked_in_at" current={sortKey} dir={sortDir} onSort={handleSort} />}
                 {showRegTime && <SortTh label="更新時間" colKey="updated_at" current={sortKey} dir={sortDir} onSort={handleSort} />}
                 {showDormRoom && event?.has_dormitory && <th className="px-3 py-2 text-left font-medium text-gray-600 whitespace-nowrap">寮號</th>}
+                {showSeat && seatOn && <th className="px-3 py-2 text-left font-medium text-gray-600 whitespace-nowrap">座位</th>}
                 {approvalOn && <th className="px-3 py-2 text-left font-medium text-gray-600 whitespace-nowrap">審核狀態</th>}
                 <th className="sticky right-0 z-20 bg-gray-50 px-3 py-2 shadow-[-2px_0_4px_-1px_rgba(0,0,0,0.08)]" />
               </tr>
@@ -940,6 +946,11 @@ export default function EventRegistrationsTab({ event, setEvent, id, sessions, s
                     {showDormRoom && event?.has_dormitory && (
                       <td className="px-3 py-1.5 text-gray-700">
                         {r.dormitory_room || <span className="text-gray-300 text-xs">—</span>}
+                      </td>
+                    )}
+                    {showSeat && seatOn && (
+                      <td className="px-3 py-1.5 text-gray-700 whitespace-nowrap">
+                        {getSeat(r) || <span className="text-gray-300 text-xs">—</span>}
                       </td>
                     )}
                     {approvalOn && (

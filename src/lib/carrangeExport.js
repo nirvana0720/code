@@ -9,19 +9,24 @@ import { getPreceptFlags, volunteerGroupText } from './registrationHelpers'
 import { formatDateWithWeekday, isInSlot } from './attendDateHelpers'
 import { regTiming, carTiming } from './tripTiming'
 import { withoutRideNote } from './carNoteText'
+import { getSeat, hasAnySeat, seatInTwoLines } from './seat'
 
 // 各欄寬度（A4 橫式、14 級）。班級、組別列印時不需要，欄位保留但隱藏，要看時在 Excel 取消隱藏即可。
 const COLUMN = {
   序號: { width: 7 }, 車次: { width: 11 }, 車號: { width: 16 }, 說明: { width: 16, left: true },
   姓名: { width: 24, left: true }, 班級: { width: 17, left: true, hidden: true }, 組別: { width: 11, hidden: true },
   身份別: { width: 11 }, 電話: { width: 19 }, 去程: { width: 7 }, 回程: { width: 7 },
-  去程方式: { width: 24 }, 回程方式: { width: 24 }, 寮號: { width: 21 }, 備註: { width: 35, left: true },
+  去程方式: { width: 24 }, 回程方式: { width: 24 }, 寮號: { width: 21 }, 座位: { width: 22 }, 備註: { width: 35, left: true },
   上午坡務位置: { width: 20, left: true }, 下午坡務位置: { width: 20, left: true },
 }
 // 依車分區的分頁：車次要放大字和人數，備註讓一點寬度給它
-const GROUPED = { 車次: { width: 15 }, 備註: { width: 28 } }
-const toColumns = (headers, grouped) =>
-  headers.map(header => ({ header, width: 14, ...COLUMN[header], ...(grouped && GROUPED[header]) }))
+const GROUPED = { 車次: { width: 15 }, 座位: { width: 13 }, 備註: { width: 28 } }
+// 有座位欄時備註縮短，整張 A4 橫式的字才不會縮得太小
+const WITH_SEAT = { 備註: { width: 20 } }
+const toColumns = (headers, grouped) => {
+  const extra = { ...(grouped && GROUPED), ...(headers.includes('座位') && WITH_SEAT) }
+  return headers.map(header => ({ header, width: 14, ...COLUMN[header], ...extra[header] }))
+}
 
 const classRank = name => {
   if (!name) return [9, 9]
@@ -111,6 +116,11 @@ export function buildCarrangementSheets({ event, regs, regMap, allMonks, choreLo
   const regNames = new Set(regs.map(r => r.students?.name ?? r.answers?.guest_name).filter(Boolean))
   const isHeadLeader = r => !!headLeaderRegId && r.registration_id === headLeaderRegId
 
+  // 座位：這場活動有人匯入座位才出現，放在寮號右邊
+  const seatHeaders = hasAnySeat(regs) ? ['座位'] : []
+  const seatCols = (r, twoLines = false) =>
+    seatHeaders.map(() => (r ? (twoLines ? seatInTwoLines(getSeat(r)) : getSeat(r)) : ''))
+
   const showChoreCols = !!event?.is_chore_event
   const choreColHeaders = showChoreCols ? ['上午坡務位置', '下午坡務位置'] : []
   const fmtChore = s => s ? `${s.unit || s.work_content || ''}${s.location ? `（${s.location}）` : ''}` : ''
@@ -125,36 +135,37 @@ export function buildCarrangementSheets({ event, regs, regMap, allMonks, choreLo
     const downLeaders = new Set(downCar?.leaders ?? [])
     const upMonkIds   = new Set(upCar?.monks ?? [])
     const downMonkIds = new Set(downCar?.monks ?? [])
-    const leaderAny   = new Set([...upLeaders, ...downLeaders])
+    const viceAny     = new Set([...(upCar?.viceLeaders ?? []), ...(downCar?.viceLeaders ?? [])])
 
     const allIds  = [...new Set([...upMembers, ...downMembers])]
     const allRegs = allIds.map(id => regMap[id]).filter(Boolean)
 
-    const leaderOrder = [
-      ...(upCar?.leaders ?? []),
-      ...(downCar?.leaders ?? []).filter(id => !(upCar?.leaders ?? []).includes(id)),
-    ]
-    // 總領隊排在這台車所有領隊的最前面
-    const leaderRegs    = leaderOrder.map(id => regMap[id]).filter(Boolean)
-      .sort((a, b) => Number(isHeadLeader(b)) - Number(isHeadLeader(a)))
-    const otherStudents = allRegs.filter(r => r.student_id && !leaderAny.has(r.registration_id))
-    const guestPool     = allRegs.filter(r => !r.student_id && !leaderAny.has(r.registration_id))
+    // 順序：法師（下面先列）→ 總領隊 → 領隊 → 副領隊 → 他們的親友 → 其他學員（各自帶親友）
+    const roleOf = r => {
+      const id = r.registration_id
+      if (isHeadLeader(r)) return '總領隊'
+      if (upLeaders.has(id) || downLeaders.has(id)) return '領隊'
+      return viceAny.has(id) ? '副領隊' : ''
+    }
+    const staff = ['總領隊', '領隊', '副領隊']
+      .flatMap(role => allRegs.filter(r => roleOf(r) === role).sort(sortByClassGroup))
+    const otherStudents = allRegs.filter(r => r.student_id && !roleOf(r))
+    const guestPool     = allRegs.filter(r => !r.student_id && !roleOf(r))
 
-    const sortedLeaders  = clusterByMentions(leaderRegs)
     const sortedStudents = clusterByMentions([...otherStudents].sort(sortByClassGroup))
 
-    const finalRegs = []
+    const finalRegs = [...staff]
     let remaining = [...guestPool]
     const flush = host => {
       const attached = guestsOfHost(host, remaining)
       finalRegs.push(...attached)
       remaining = remaining.filter(g => !attached.includes(g))
     }
-    for (const r of sortedLeaders)  { finalRegs.push(r); flush(r) }
+    staff.forEach(flush)
     for (const r of sortedStudents) { finalRegs.push(r); flush(r) }
     finalRegs.push(...remaining)
 
-    const headers = ['序號', '車次', '姓名', '班級', '組別', '身份別', '電話', '去程', '回程', '寮號', '備註', ...choreColHeaders]
+    const headers = ['序號', '車次', '姓名', '班級', '組別', '身份別', '電話', '去程', '回程', '寮號', ...seatHeaders, '備註', ...choreColHeaders]
     const data = []
     let seq = 1
 
@@ -164,25 +175,23 @@ export function buildCarrangementSheets({ event, regs, regMap, allMonks, choreLo
       if (!monk) continue
       const up   = upMonkIds.has(mid)   ? 'V' : ''
       const down = downMonkIds.has(mid) ? 'V' : ''
-      data.push([seq++, carName, monk.name, '', '', '法師', '', up, down, '', '法師', ...choreColsFor(null)])
+      data.push([seq++, carName, monk.name, '', '', '法師', '', up, down, '', ...seatCols(null), '法師', ...choreColsFor(null)])
     }
 
     for (const r of finalRegs) {
-      const isLeader = leaderAny.has(r.registration_id)
       const up   = upMembers.has(r.registration_id)   ? 'V' : ''
       const down = downMembers.has(r.registration_id) ? 'V' : ''
       const origNote = withoutRideNote(getGuestNote(r), regNames)
       const pTxt = preceptText(r)
       const parts = []
       if (pTxt) parts.push(pTxt)
-      if (isHeadLeader(r)) parts.push('總領隊')
-      else if (isLeader) parts.push('領隊')
+      if (roleOf(r)) parts.push(roleOf(r))
       if (up)   parts.push(bracket(regTiming(r, 'up', event)?.label))
       if (down) parts.push(bracket(regTiming(r, 'down', event)?.label))
       if (idOf(r) === '義工') parts.push(volunteerGroupText(r.answers))
       if (origNote) parts.push(origNote)
       const phone = phoneOf(r)
-      data.push([seq++, carName, nameInTwoLines(getName(r)), clsOf(r), grpOf(r), idOf(r), phone, up, down, r.dormitory_room ?? '', parts.filter(Boolean).join('/'), ...choreColsFor(r.registration_id)])
+      data.push([seq++, carName, nameInTwoLines(getName(r)), clsOf(r), grpOf(r), idOf(r), phone, up, down, r.dormitory_room ?? '', ...seatCols(r), parts.filter(Boolean).join('/'), ...choreColsFor(r.registration_id)])
     }
 
     const count = i => data.filter(d => d[i] === 'V').length
@@ -209,7 +218,7 @@ export function buildCarrangementSheets({ event, regs, regMap, allMonks, choreLo
     const upGM   = smallOverridesByDir[upKey] ?? {}
     const downGM = smallOverridesByDir[downKey] ?? {}
 
-    const headers = ['序號', '車次', '車號', '姓名', '班級', '組別', '身份別', '電話', '去程', '回程', '寮號', '備註', ...choreColHeaders]
+    const headers = ['序號', '車次', '車號', '姓名', '班級', '組別', '身份別', '電話', '去程', '回程', '寮號', ...seatHeaders, '備註', ...choreColHeaders]
     const data = []
     let seq = 1
     let carIdx = 1
@@ -260,7 +269,7 @@ export function buildCarrangementSheets({ event, regs, regMap, allMonks, choreLo
         if (idOf(r) === '義工') parts.push(volunteerGroupText(r.answers))
         if (origNote) parts.push(origNote)
         const phone = phoneOf(r)
-        data.push([seq++, carName, plate || '', nameInTwoLines(getName(r)), clsOf(r), grpOf(r), idOf(r), phone, up_, down_, r.dormitory_room ?? '', parts.filter(Boolean).join('/'), ...choreColsFor(r.registration_id)])
+        data.push([seq++, carName, plate || '', nameInTwoLines(getName(r)), clsOf(r), grpOf(r), idOf(r), phone, up_, down_, r.dormitory_room ?? '', ...seatCols(r, true), parts.filter(Boolean).join('/'), ...choreColsFor(r.registration_id)])
       }
     }
 
@@ -289,7 +298,7 @@ export function buildCarrangementSheets({ event, regs, regMap, allMonks, choreLo
       if (idOf(r) === '義工') parts.push(volunteerGroupText(r.answers))
       if (origNote) parts.push(origNote)
       const phone = phoneOf(r)
-      data.push([seq++, '小車（未指定）', '', nameInTwoLines(getName(r)), clsOf(r), grpOf(r), idOf(r), phone, upV, downV, r.dormitory_room ?? '', parts.filter(Boolean).join('/'), ...choreColsFor(r.registration_id)])
+      data.push([seq++, '小車（未指定）', '', nameInTwoLines(getName(r)), clsOf(r), grpOf(r), idOf(r), phone, upV, downV, r.dormitory_room ?? '', ...seatCols(r, true), parts.filter(Boolean).join('/'), ...choreColsFor(r.registration_id)])
     }
 
     // 車次、車號合併放大，方便現場找車
@@ -307,7 +316,7 @@ export function buildCarrangementSheets({ event, regs, regMap, allMonks, choreLo
     if (otherRegs.length === 0) return null
 
     const sortedRegs = [...otherRegs].sort(sortByClassGroup)
-    const headers = ['序號', '姓名', '班級', '組別', '身份別', '電話', '去程方式', '回程方式', '寮號', '備註', ...choreColHeaders]
+    const headers = ['序號', '姓名', '班級', '組別', '身份別', '電話', '去程方式', '回程方式', '寮號', ...seatHeaders, '備註', ...choreColHeaders]
     const data = []
     let seq = 1
     for (const r of sortedRegs) {
@@ -321,7 +330,7 @@ export function buildCarrangementSheets({ event, regs, regMap, allMonks, choreLo
       const phone = phoneOf(r)
       const upT   = r.answers?.[transportUpKey]   ?? ''
       const downT = r.answers?.[transportDownKey] ?? ''
-      data.push([seq++, nameInTwoLines(getName(r)), clsOf(r), grpOf(r), idOf(r), phone, upT, downT, r.dormitory_room ?? '', parts.filter(Boolean).join('/'), ...choreColsFor(r.registration_id)])
+      data.push([seq++, nameInTwoLines(getName(r)), clsOf(r), grpOf(r), idOf(r), phone, upT, downT, r.dormitory_room ?? '', ...seatCols(r), parts.filter(Boolean).join('/'), ...choreColsFor(r.registration_id)])
     }
     return makeSheet('其他交通', eventDate, headers, data)
   }
@@ -329,7 +338,7 @@ export function buildCarrangementSheets({ event, regs, regMap, allMonks, choreLo
   // 「其他日期」分頁：提前掛單回山／延後回家的少數人，另外用獨立分組區塊呈現，不跟正常日期資料混在一起
   function buildOtherDateSheet(direction, cars) {
     if (!cars || cars.length === 0) return null
-    const headers = ['序號', '車次', '說明', '姓名', '班級', '組別', '身份別', '電話', '寮號', '備註', ...choreColHeaders]
+    const headers = ['序號', '車次', '說明', '姓名', '班級', '組別', '身份別', '電話', '寮號', ...seatHeaders, '備註', ...choreColHeaders]
     const data = []
     let seq = 1
     for (const car of cars) {
@@ -344,7 +353,7 @@ export function buildCarrangementSheets({ event, regs, regMap, allMonks, choreLo
         if (idOf(r) === '義工') parts.push(volunteerGroupText(r.answers))
         if (origNote) parts.push(origNote)
         const phone = phoneOf(r)
-        data.push([seq++, car.car_name, car.note ?? '', nameInTwoLines(getName(r)), clsOf(r), grpOf(r), idOf(r), phone, r.dormitory_room ?? '', parts.filter(Boolean).join('/'), ...choreColsFor(r.registration_id)])
+        data.push([seq++, car.car_name, car.note ?? '', nameInTwoLines(getName(r)), clsOf(r), grpOf(r), idOf(r), phone, r.dormitory_room ?? '', ...seatCols(r, true), parts.filter(Boolean).join('/'), ...choreColsFor(r.registration_id)])
       }
     }
     return data.length > 0 ? makeSheet(`其他日期・${direction === 'up' ? '去程' : '回程'}`, '', headers, data, '', { groupCols: [1, 2], bigCols: [1] }) : null

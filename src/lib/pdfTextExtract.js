@@ -57,3 +57,23 @@ export async function extractPdfLines(file, { pages } = {}) {
   }
   return result
 }
+
+/**
+ * 讀取 PDF 每一頁的文字與座標（y 由上往下增加），給版面不是一列一筆的檔案用（例如座位貼條）
+ * @returns {Promise<Array<Array<{ text: string, x: number, y: number }>>>} 每頁一個陣列
+ */
+export async function extractPdfItems(file) {
+  const buf = await file.arrayBuffer()
+  const pdfjsLib = await loadPdfjs()
+  const pdf = await pdfjsLib.getDocument({ data: buf }).promise
+  const result = []
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const page = await pdf.getPage(n)
+    const { height } = page.getViewport({ scale: 1 })
+    const content = await page.getTextContent()
+    result.push(content.items
+      .filter(i => (i.str ?? '').trim())
+      .map(i => ({ text: i.str.trim(), x: i.transform[4], y: height - i.transform[5] })))
+  }
+  return result
+}

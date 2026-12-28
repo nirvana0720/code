@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { getSeat, withSeat } from '../lib/seat'
 import DynamicForm from './DynamicForm'
 import {
   updateRegistration,
@@ -43,6 +44,7 @@ export default function EditRegistrationModal({
   const [guestName, setGuestName] = useState('')
   const [guestPhone, setGuestPhone] = useState('')
   const [dormitoryRoom, setDormitoryRoom] = useState('')
+  const [seat, setSeat] = useState('')
   const [saving, setSaving] = useState(false)
 
   const isGuest = !!(registration && !registration.student_id)
@@ -54,6 +56,7 @@ export default function EditRegistrationModal({
       setGuestName(registration.answers?.guest_name ?? '')
       setGuestPhone(registration.answers?.guest_phone ?? '')
       setDormitoryRoom(registration.dormitory_room ?? '')
+      setSeat(getSeat(registration))
       setSaving(false)
     }
   }, [registration?.registration_id])
@@ -64,9 +67,9 @@ export default function EditRegistrationModal({
     setSaving(true)
     const oldAnswers = { ...registration.answers }
     const trimmedGuestPhone = guestPhone.trim()
-    const newAnswers = isGuest
+    const newAnswers = withSeat(isGuest
       ? { ...answers, guest_name: guestName.trim(), ...(trimmedGuestPhone ? { guest_phone: trimmedGuestPhone } : {}) }
-      : { ...answers }
+      : answers, seat)
     // 電話留白表示清除（跟姓名不同，電話是選填，不能像姓名一樣直接覆寫成空字串）
     if (isGuest && !trimmedGuestPhone) delete newAnswers.guest_phone
 
@@ -159,6 +162,19 @@ export default function EditRegistrationModal({
         )}
 
         {/* 多場次活動：依場次渲染子欄位編輯 */}
+        {/* 座位：山上名牌座位，存在 answers（見 lib/seat.js），只有外出活動才會有 */}
+        {event?.event_type === 'mountain' && (
+          <div className="mb-4">
+            <label className="block text-sm font-medium text-gray-600 mb-1">座位</label>
+            <input
+              value={seat}
+              onChange={e => setSeat(e.target.value)}
+              placeholder="例如：般若講堂P40-04（留白表示沒有座位）"
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+            />
+          </div>
+        )}
+
         {event?.multi_session && Array.isArray(answers?.sessions) && answers.sessions.length > 0 ? (
           <div className="mb-4 space-y-3">
             <p className="text-xs text-gray-500">已參加 {answers.sessions.length} 場（如需新增或移除場次，請取消後重新報名）</p>

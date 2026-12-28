@@ -33,6 +33,7 @@ import autoArrange from '../../lib/autoArrange'
 import { getChoreLocationsByEvent } from '../../lib/choreAssignment'
 import { formatEventDate } from '../../lib/eventDetailHelpers'
 import { exportCarrangement } from '../../lib/carrangeExport'
+import { toggleRole, withoutPeople } from '../../lib/viceLeaders'
 import CarNotificationModal from '../../components/CarNotificationModal'
 import DateDirectionTabs from '../../components/carrange/DateDirectionTabs'
 import CarSearchStats from '../../components/carrange/CarSearchStats'
@@ -467,6 +468,7 @@ export default function CarrangementDetailPage() {
           seats:    c.seats,
           members:  regIds,
           leaders:  c.leaders.filter(lid => regIds.includes(lid)),
+          viceLeaders: (c.viceLeaders ?? []).filter(lid => regIds.includes(lid)),
           monks:    [...(c.monks ?? [])],
         })
       }
@@ -589,11 +591,7 @@ export default function CarrangementDetailPage() {
   function movePerson(regId, target) {
     if (typeof target === 'string' && target.startsWith('small:')) {
       const groupKey = target.slice(6)
-      setCars(prev => prev.map(c => ({
-        ...c,
-        members: c.members.filter(id => id !== regId),
-        leaders: c.leaders.filter(id => id !== regId),
-      })))
+      setCars(prev => prev.map(c => withoutPeople(c, [regId])))
       setSmallOverrides(prev => ({ ...prev, [regId]: groupKey }))
     } else if (target === 'back-to-large') {
       setSmallOverrides(prev => { const next = { ...prev }; delete next[regId]; return next })
@@ -604,7 +602,7 @@ export default function CarrangementDetailPage() {
         const next = { ...prev }; delete next[regId]; return next
       })
       setCars(prev => prev.map((c, i) => {
-        const without = { ...c, members: c.members.filter(id => id !== regId), leaders: c.leaders.filter(id => id !== regId) }
+        const without = withoutPeople(c, [regId])
         if (i === targetCarIdx) return { ...without, members: [...without.members, regId] }
         return without
       }))
@@ -613,12 +611,7 @@ export default function CarrangementDetailPage() {
 
   // 多選批次移到小車（大量排車操作優化：LargeCarList 的「已選 N 人・移到小車」）
   function moveManyToSmall(regIds, targetGroupKey) {
-    const idSet = new Set(regIds)
-    setCars(prev => prev.map(c => ({
-      ...c,
-      members: c.members.filter(id => !idSet.has(id)),
-      leaders: c.leaders.filter(id => !idSet.has(id)),
-    })))
+    setCars(prev => prev.map(c => withoutPeople(c, regIds)))
     setSmallOverrides(prev => {
       const next = { ...prev }
       for (const id of regIds) next[id] = targetGroupKey
@@ -629,12 +622,9 @@ export default function CarrangementDetailPage() {
     setSmallOverrides(prev => { const next = { ...prev }; delete next[regId]; return next })
   }
 
-  function toggleLeader(carIdx, regId) {
-    setCars(prev => prev.map((c, i) => {
-      if (i !== carIdx) return c
-      const has = c.leaders.includes(regId)
-      return { ...c, leaders: has ? c.leaders.filter(id => id !== regId) : [...c.leaders, regId] }
-    }))
+  // role：'leaders' 領隊、'viceLeaders' 副領隊
+  function toggleLeader(carIdx, regId, role = 'leaders') {
+    setCars(prev => prev.map((c, i) => (i === carIdx ? toggleRole(c, role, regId) : c)))
   }
 
   // ─── 跨大小車法師指派（同 dirKey 唯一性） ─────────────────────

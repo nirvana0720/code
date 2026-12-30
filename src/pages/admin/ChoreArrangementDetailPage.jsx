@@ -12,6 +12,7 @@ import {
 } from '../../lib/choreAssignment'
 import ChoreImportModal from '../../components/ChoreImportModal'
 import { exportChoreList, exportChoreRoster } from '../../lib/choreExport'
+import { choreLabels } from '../../lib/choreLabel'
 
 const SESSIONS = [
   { key: '上午', label: '上午', emoji: '🌅' },
@@ -169,8 +170,9 @@ export default function ChoreArrangementDetailPage() {
 
   const allFilteredSelected = filteredPool.length > 0 && filteredPool.every(m => selectedRegIds.has(m.registration_id))
 
-  const targetChore = chores.find(c => c.chore_id === targetChoreId)
-  const targetChoreName = targetChore ? (targetChore.unit || targetChore.work_content || '（未命名坡務）') : ''
+  // 同單位常有好幾項坡務，選單、指派目標、結果摘要都用分得清楚的名稱
+  const choreNames = choreLabels(chores)
+  const targetChoreName = choreNames[targetChoreId] ?? ''
 
   function toggleRegSelect(registrationId) {
     setSelectedRegIds(prev => {
@@ -372,7 +374,7 @@ export default function ChoreArrangementDetailPage() {
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-blue-700 text-xs">
               {summary.summary.map(s => (
                 <span key={s.chore_id}>
-                  {s.unit || s.work_content || '（未命名坡務）'}：男 {s.assigned_male}/{s.quota_male ?? 0}、女 {s.assigned_female}/{s.quota_female ?? 0}
+                  {choreNames[s.chore_id] ?? s.unit ?? '（未命名坡務）'}：男 {s.assigned_male}/{s.quota_male ?? 0}、女 {s.assigned_female}/{s.quota_female ?? 0}
                 </span>
               ))}
             </div>
@@ -457,7 +459,7 @@ export default function ChoreArrangementDetailPage() {
               >
                 <option value="">選擇目標坡務…</option>
                 {chores.map(c => (
-                  <option key={c.chore_id} value={c.chore_id}>{c.unit || c.work_content || '（未命名坡務）'}</option>
+                  <option key={c.chore_id} value={c.chore_id}>{choreNames[c.chore_id]}</option>
                 ))}
               </select>
               <button

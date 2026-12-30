@@ -10,6 +10,7 @@ import ArchivedEventsList from '../../components/events/ArchivedEventsList'
 import { isArchived } from '../../lib/eventRetention'
 import { normalizeDonorFlags, donorFlagClearedNote } from '../../lib/donors/donorPageMode'
 import DonorFlagCheckboxes from '../../components/events/DonorFlagCheckboxes'
+import { locationTagOptions, resolveLocationTag } from '../../lib/locationTag'
 
 const STATUS_LABEL = { draft: '草稿', active: '進行中', closed: '已關閉' }
 const STATUS_COLOR = {
@@ -26,7 +27,7 @@ export default function EventsPage() {
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [donorFlagNote, setDonorFlagNote] = useState('') // 切換活動類型時自動取消勾選的提醒
-  const [form, setForm] = useState({ name: '', date_start: '', date_end: '', location: '', status: 'active', event_type: 'mountain', is_dharma: false, has_donor_notify: false, multi_session: false, multi_day_transport: false, multi_slot_transport: false, show_on_activities: true })
+  const [form, setForm] = useState({ name: '', date_start: '', date_end: '', location: '', location_tag: '', status: 'active', event_type: 'mountain', is_dharma: false, has_donor_notify: false, multi_session: false, multi_day_transport: false, multi_slot_transport: false, show_on_activities: true })
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState('')
   // V7 export
@@ -245,6 +246,7 @@ export default function EventsPage() {
       date_start: form.date_start || null,
       date_end: form.date_end || null,
       location: form.location,
+      location_tag: resolveLocationTag(form),
       status: form.status,
       event_type: form.event_type,
       is_dharma: donorFlags.is_dharma,
@@ -271,7 +273,7 @@ export default function EventsPage() {
 
     setShowForm(false)
     setDonorFlagNote('')
-    setForm({ name: '', date_start: '', date_end: '', location: '', status: 'draft', event_type: 'mountain', is_dharma: false, has_donor_notify: false, multi_session: false, multi_day_transport: false, multi_slot_transport: false, show_on_activities: true })
+    setForm({ name: '', date_start: '', date_end: '', location: '', location_tag: '', status: 'draft', event_type: 'mountain', is_dharma: false, has_donor_notify: false, multi_session: false, multi_day_transport: false, multi_slot_transport: false, show_on_activities: true })
     navigate(`/admin/events/${event.event_id}`)
   }
 
@@ -555,6 +557,19 @@ export default function EventsPage() {
                 <option value="mountain">外出活動（看板顯示交通資訊）</option>
                 <option value="temple">精舍活動（看板顯示午齋／停車）</option>
               </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-600 mb-1">地點標籤</label>
+              <select
+                value={resolveLocationTag(form)}
+                onChange={e => setForm(f => ({ ...f, location_tag: e.target.value }))}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+              >
+                {locationTagOptions(import.meta.env.VITE_TEMPLE_NAME).map(o => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+              <p className="text-xs text-gray-500 mt-1">決定活動放在「中台」「精舍」或「其他」分頁；會依活動類型先帶好，可以自己改</p>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-600 mb-1">狀態</label>

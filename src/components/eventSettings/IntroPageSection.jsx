@@ -1,6 +1,7 @@
 // 活動設定 ② 活動介紹頁：顯示開關、地點標籤、活動說明、封面圖、相關連結。
 // （從 EventInfoTab.jsx 原樣搬出）
 import { uploadEventCoverImage } from '../../lib/supabase'
+import { locationTagOptions } from '../../lib/locationTag'
 import ImagePositionEditor from '../ImagePositionEditor'
 import { SectionForm } from './SettingsSection'
 
@@ -37,10 +38,9 @@ export function IntroPageFields({ form, setForm, event }) {
               onChange={e => setForm(f => ({ ...f, location_tag: e.target.value }))}
               className="w-full sm:w-64 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400"
             >
-              <option value="zhongtai">📍 中台禪寺</option>
-              <option value="tianxiang">📍 天祥寶塔禪寺</option>
-              <option value="puyi">📍 {import.meta.env.VITE_TEMPLE_NAME}</option>
-              <option value="other">📍 其他（以「地點」欄文字為主）</option>
+              {locationTagOptions(import.meta.env.VITE_TEMPLE_NAME).map(o => (
+                <option key={o.value} value={o.value}>{o.label}</option>
+              ))}
             </select>
           </div>
 

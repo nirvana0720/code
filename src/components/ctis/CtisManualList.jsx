@@ -2,12 +2,16 @@
 // 列出姓名、電話、代報者、原因；「複製清單」（純文字，一人一行）；每一列可「填入 CTIS 學編」：
 // - 親友：先查學編是否已存在 → 確認視窗 → assignCtisIdToGuest（報名維持親友身分，只記學編）
 // - A 開頭學員：setStudentCtisId
+// 親友另有「可能是誰」：列出學員管理裡同名的人，按「就是他」確認後 setGuestCtisId（CtisGuestCandidates.jsx）。
 // 完成後呼叫 onDone() 重新讀取預覽，這個人就會移到可匯出的表格。格式整理與檢查一律用 src/lib/ctis/ctisPreview.js。
 import { useState } from 'react'
-import { getStudentBrief, assignCtisIdToGuest, setStudentCtisId } from '../../lib/supabase'
+import { getStudentBrief, assignCtisIdToGuest, setStudentCtisId, setGuestCtisId } from '../../lib/supabase'
 import {
-  toHalfWidth, normalizeCtisIdInput, namesDiffer, manualReason, hostLabel, manualListText, guestCtisIdConflict,
+  namesDiffer, manualReason, hostLabel, manualListText, guestCtisIdConflict,
 } from '../../lib/ctis/ctisPreview'
+import CtisGuestCandidates, { ConfirmCandidateModal } from './CtisGuestCandidates'
+import CtisIdEntry from './CtisIdEntry'
+import { useGuestCandidates } from './useGuestCandidates'
 
 const SAME_PERSON_BLOCK = '這個人在本活動已經有自己的報名，同一人一場只能報一次。'
 
@@ -66,23 +70,15 @@ function ConfirmGuestModal({ state, busy, error, onCancel, onConfirm }) {
   )
 }
 
-export default function CtisManualList({ rows, registrations, onDone }) {
-  const [openId, setOpenId] = useState(null)
-  const [input, setInput] = useState('')
-  const [inputErr, setInputErr] = useState('')
+export default function CtisManualList({ rows, allRows, registrations, onDone }) {
   const [busy, setBusy] = useState(false)
   const [confirmState, setConfirmState] = useState(null) // { row, ctisId, existing }
+  const [picked, setPicked] = useState(null) // { row, candidate }
   const [confirmErr, setConfirmErr] = useState('')
   const [msg, setMsg] = useState('')
+  const { candidates, loading, failed } = useGuestCandidates(rows, allRows, registrations)
 
   if (!rows || rows.length === 0) return null
-
-  function openInput(row) {
-    setOpenId(row.regId)
-    setInput('')
-    setInputErr('')
-    setMsg('')
-  }
 
   async function handleCopy() {
     const ok = await copyText(manualListText(rows, registrations))
@@ -90,30 +86,30 @@ export default function CtisManualList({ rows, registrations, onDone }) {
   }
 
   async function finish(text) {
-    setOpenId(null)
     setConfirmState(null)
+    setPicked(null)
     setMsg(text)
     await onDone?.()
   }
 
-  async function handleSubmit(row) {
-    const { value, error } = normalizeCtisIdInput(input)
-    if (error) { setInputErr(error); return }
-    setInputErr('')
+  /** 自己填學編：回傳錯誤文字，沒有錯誤回 null */
+  async function handleSubmit(row, value) {
+    setMsg('')
+    if (row.isGuest && guestCtisIdConflict(value, registrations, row.regId)) return SAME_PERSON_BLOCK
     setBusy(true)
     if (!row.isGuest) {
       const res = await setStudentCtisId(row.registration.student_id, value)
       setBusy(false)
-      if (!res.success) { setInputErr(res.error); return }
+      if (!res.success) return res.error
       await finish(`✅ 已記下 ${row.name} 的 CTIS 學編 ${value}，已移到可匯出的表格。`)
-      return
+      return null
     }
-    if (guestCtisIdConflict(value, registrations, row.regId)) { setBusy(false); setInputErr(SAME_PERSON_BLOCK); return }
-    const { student, error: findErr } = await getStudentBrief(value)
+    const { student, error } = await getStudentBrief(value)
     setBusy(false)
-    if (findErr) { setInputErr(findErr); return }
+    if (error) return error
     setConfirmErr('')
     setConfirmState({ row, ctisId: value, existing: student })
+    return null
   }
 
   async function handleConfirm() {
@@ -129,17 +125,27 @@ export default function CtisManualList({ rows, registrations, onDone }) {
     await finish(`✅ ${what} ${row.name} 的 CTIS 學編 ${ctisId}，已移到可匯出的表格。`)
   }
 
+  async function handleConfirmPick() {
+    const { row, candidate } = picked
+    setBusy(true)
+    setConfirmErr('')
+    const res = await setGuestCtisId(row.regId, candidate.ctisId)
+    setBusy(false)
+    if (!res.success) { setConfirmErr(res.error); return }
+    await finish(`✅ 已記下 ${row.name} 的 CTIS 學編 ${candidate.ctisId}，已移到可匯出的表格。`)
+  }
+
   return (
     <div className="bg-white rounded-xl border border-orange-200 p-5 space-y-3">
-      <div className="flex items-start justify-between gap-3 flex-wrap">
+      <div className="flex items-start justify-between gap-3 flex-wrap sm:flex-nowrap">
         <div>
           <h3 className="font-bold text-gray-800 text-lg">✋ 需手動報名（{rows.length} 人）</h3>
           <p className="text-base text-gray-600 mt-1">
-            這些人沒有 CTIS 學編，不能放進批次匯入的 Excel，要到 CTIS 一個一個報名。報好之後可以按「填入 CTIS 學編」，下次就能直接匯出。
+            這些人還沒有 CTIS 學編，不會放進批次匯入的 Excel。系統會先從學員管理找同名的人，確認後按「就是他」；找不到的，請到 CTIS 用姓名查編號再填入。真的沒有編號的，才到 CTIS 手動報名，拿到編號後再回來填。
           </p>
         </div>
         <button onClick={handleCopy}
-          className="border border-orange-300 text-orange-700 hover:bg-orange-50 text-base font-medium px-4 py-2 rounded-lg">
+          className="shrink-0 border border-orange-300 text-orange-700 hover:bg-orange-50 text-base font-medium px-4 py-2 rounded-lg">
           📋 複製清單
         </button>
       </div>
@@ -152,8 +158,8 @@ export default function CtisManualList({ rows, registrations, onDone }) {
               <th className="px-3 py-2 text-left">姓名</th>
               <th className="px-3 py-2 text-left">電話</th>
               <th className="px-3 py-2 text-left">代報者</th>
-              <th className="px-3 py-2 text-left">原因</th>
-              <th className="px-3 py-2 text-left">CTIS 學編</th>
+              <th className="px-3 py-2 text-left">可能是誰</th>
+              <th className="px-3 py-2 text-left">自己填 CTIS 學編</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -162,45 +168,34 @@ export default function CtisManualList({ rows, registrations, onDone }) {
                 <td className="px-3 py-2 font-medium text-gray-800 whitespace-nowrap">{row.name || '（沒有姓名）'}</td>
                 <td className="px-3 py-2 text-gray-700 whitespace-nowrap">{row.phone || '—'}</td>
                 <td className="px-3 py-2 text-gray-700 whitespace-nowrap">{hostLabel(row, registrations) || '—'}</td>
-                <td className="px-3 py-2 text-gray-600">{manualReason(row)}</td>
+                <td className="px-3 py-2 min-w-[22rem]">
+                  {row.isGuest ? (
+                    <CtisGuestCandidates
+                      candidates={candidates[row.regId]} loading={loading} failed={failed} disabled={busy}
+                      onPick={candidate => { setConfirmErr(''); setMsg(''); setPicked({ row, candidate }) }}
+                    />
+                  ) : <span className="text-gray-600">{manualReason(row)}</span>}
+                </td>
                 <td className="px-3 py-2 min-w-[16rem]">
-                  {openId === row.regId ? (
-                    <div className="space-y-1">
-                      <div className="flex gap-2">
-                        <input
-                          autoFocus
-                          type="text"
-                          value={input}
-                          placeholder="例：A12345678"
-                          onChange={e => {
-                            const v = toHalfWidth(e.target.value).toUpperCase()
-                            setInput(v)
-                            setInputErr(v.trim() ? (normalizeCtisIdInput(v).error || '') : '')
-                          }}
-                          onKeyDown={e => { if (e.key === 'Enter' && !busy) handleSubmit(row) }}
-                          className="w-40 border border-gray-300 rounded-lg px-2 py-1.5 text-base font-mono focus:outline-none focus:ring-2 focus:ring-amber-400"
-                        />
-                        <button disabled={busy || !input.trim()} onClick={() => handleSubmit(row)}
-                          className="bg-amber-600 hover:bg-amber-700 text-white text-base px-3 py-1.5 rounded-lg disabled:opacity-40">
-                          {busy ? '…' : '確定'}
-                        </button>
-                        <button disabled={busy} onClick={() => setOpenId(null)}
-                          className="border border-gray-300 text-gray-600 text-base px-3 py-1.5 rounded-lg">取消</button>
-                      </div>
-                      {inputErr && <p className="text-sm text-red-600">{inputErr}</p>}
-                    </div>
-                  ) : (
-                    <button onClick={() => openInput(row)}
-                      className="border border-amber-300 text-amber-800 hover:bg-amber-50 text-base px-3 py-1.5 rounded-lg">
-                      填入 CTIS 學編
-                    </button>
-                  )}
+                  <CtisIdEntry
+                    name={row.name} busy={busy} onSubmit={value => handleSubmit(row, value)}
+                    alwaysOpen={row.isGuest && !loading && !failed && !candidates[row.regId]?.length}
+                  />
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      {picked && (
+        <ConfirmCandidateModal
+          row={picked.row} candidate={picked.candidate} hostText={hostLabel(picked.row, registrations)}
+          busy={busy} error={confirmErr}
+          onCancel={() => setPicked(null)}
+          onConfirm={handleConfirmPick}
+        />
+      )}
 
       {confirmState && (
         <ConfirmGuestModal

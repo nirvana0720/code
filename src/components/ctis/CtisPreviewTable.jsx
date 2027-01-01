@@ -138,7 +138,7 @@ export default function CtisPreviewTable({ event, columns, timeSettings, include
       left += w
       return s
     })
-    return { columns: built.columns, rows, manual: built.manual, sticky, summary: previewSummary(rows, built.manual) }
+    return { columns: built.columns, rows, manual: built.manual, allRows: built.rows, sticky, summary: previewSummary(rows, built.manual) }
   }, [data, event, columns, timeSettings, includeRejected])
 
   async function saveCell(regId, ci, value) {
@@ -290,7 +290,7 @@ export default function CtisPreviewTable({ event, columns, timeSettings, include
         </table>
       </div>
 
-      <CtisManualList rows={view.manual} registrations={data.registrations} onDone={load} />
+      <CtisManualList rows={view.manual} allRows={view.allRows} registrations={data.registrations} onDone={load} />
 
       {editRow && (
         <CellEditor

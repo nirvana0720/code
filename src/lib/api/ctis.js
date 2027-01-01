@@ -9,6 +9,7 @@ import { refreshColumnRules } from '../ctis/ctisNoteRule'
 import { CTIS_ID_HEADER } from '../../config/ctisRules'
 
 const BATCH = 200
+const NAME_BATCH = 50 // 中文姓名放進網址會變長，一次少查一點
 
 function friendly(error, msg) {
   if (error) console.error('[ctis]', error)
@@ -181,6 +182,34 @@ export async function assignCtisIdToGuest(registrationId, { ctisId, name, phone,
   const ov = await saveCtisOverride(registrationId, CTIS_ID_HEADER, id)
   if (!ov.success) return { success: false, created, error: ov.error }
   return { success: true, created, error: null }
+}
+
+/** 訪客按「就是他」：學員已經在系統裡，只在這筆報名記下學編，不新增也不修改學員 */
+export async function setGuestCtisId(registrationId, ctisId) {
+  const id = String(ctisId ?? '').trim()
+  if (!id) return { success: false, error: '請填入 CTIS 學編。' }
+  return saveCtisOverride(registrationId, CTIS_ID_HEADER, id)
+}
+
+/** 學員管理裡同名的人（含非在籍），給需手動報名清單提示「可能是誰」；host_name＝當初代報者的姓名 */
+export async function getSameNameStudents(names) {
+  const students = []
+  for (const batch of chunk([...new Set(names || [])], NAME_BATCH)) {
+    const { data, error } = await supabase.from('students')
+      .select('student_id, name, phone, active, ctis_student_id, origin_host_student_id, student_classes(class_name)')
+      .in('name', batch)
+    if (error) return { students: [], error: friendly(error, '讀取同名學員失敗。') }
+    students.push(...(data || []))
+  }
+  // 代報者姓名只是輔助說明，讀不到就不顯示，不擋候選
+  const hostNames = new Map()
+  const hostIds = [...new Set(students.map(s => s.origin_host_student_id).filter(Boolean))]
+  for (const batch of chunk(hostIds, BATCH)) {
+    const { data, error } = await supabase.from('students').select('student_id, name').in('student_id', batch)
+    if (error) friendly(error, '')
+    for (const h of data || []) hostNames.set(h.student_id, h.name)
+  }
+  return { students: students.map(s => ({ ...s, host_name: hostNames.get(s.origin_host_student_id) || '' })), error: null }
 }
 
 /** A 開頭學員存 CTIS 學編（空白＝清除） */

@@ -210,7 +210,7 @@ export default function RegistrationSection({ form, setForm, ...lockProps }) {
         <RegistrationModeField form={form} setForm={setForm} />
         <ApprovalField form={form} setForm={setForm} />
       </SectionForm>
-      <LockControls form={form} {...lockProps} />
+      <LockControls form={form} setForm={setForm} {...lockProps} />
       <VolunteerOpenOption form={form} setForm={setForm} event={lockProps.event} />
     </>
   )

@@ -1,15 +1,17 @@
 // 職責：CTIS 時間欄位計算——抵寺／離寺／出發／護持日時、用齋。
 // 規則（技術規格 §3.4）：
-// - 抵寺／離寺：有填 arrive_time／leave_time（datetime）的人用自己的；搭精舍車（含精舍小車；去程／回程分開看）用 shuttle；
-//   其他人（搭學員的車、自行開車、沒填）用 default。
+// - 搭精舍車（含精舍小車；去程／回程分開看）：一律用 shuttle，不看自己填的 arrive_time／leave_time。
+//   例外：搭的是其他日期的車（shuttle 只有一組日期）且自己有填 → 用自己填的。
+// - 其他人（搭學員的車、自行開車、沒填）：有自己填就用自己的，沒有用 default。
 //   「搭精舍車」＝該方向排在大車，或該方向的交通答案含 TRANSPORT_KEYWORDS.shuttleSmall（精舍小車）。
-// - 出發：去程搭精舍車用 shuttle.depart；其他人空白。
+// - 出發：抵寺用 shuttle 的人用 shuttle.depart；其他人＝抵寺往前推車程（default.travel_minutes）。
 // - 護持起／迄：身分別為義工才填，等於抵寺／離寺。
 // - 用齋：該欄日期＋餐時間介於抵寺與離寺之間（含等於）→ '1'。
 // - 日期一律 YYYY-MM-DD（西元）、時間 HH:mm。
 
 import { DEFAULT_MEAL_TIMES, TRANSPORT_KEYWORDS, defaultTimeSettings } from '../../config/ctisRules'
 import { fieldKeysFor } from '../carrangeHelpers'
+import { departBefore, normMinutes } from './ctisTravel'
 
 const pad2 = n => String(n).padStart(2, '0')
 
@@ -76,7 +78,7 @@ const TIME_SETTING_LABELS = [
   ['default', 'arrive', '其他人抵寺'], ['default', 'leave', '其他人離寺'],
 ]
 
-/** ② 活動時間設定：精舍車、其他人預設時間有哪些空白（日期或時間），回傳白話項目，例：['精舍車出發時間'] */
+/** ② 活動時間設定：精舍車、其他人預設時間有哪些空白（日期、時間、車程），回傳白話項目，例：['精舍車出發時間'] */
 export function missingTimeSettings(ts) {
   const s = withDefaultTimeSettings(ts)
   const out = []
@@ -84,6 +86,7 @@ export function missingTimeSettings(ts) {
     if (!String(s[group][`${prefix}_date`] ?? '').trim()) out.push(`${label}日期`)
     if (!String(s[group][`${prefix}_time`] ?? '').trim()) out.push(`${label}時間`)
   }
+  if (normMinutes(s.default.travel_minutes) === null) out.push('其他人車程')
   return out
 }
 
@@ -104,30 +107,44 @@ export function ridesShuttle(reg, dir, kind) {
 }
 
 /**
+ * 搭精舍車的人，這個方向要不要改用自己填的時間：只有「搭其他日期的車」才要。
+ * 已排車 → 看車的日期；還沒排車 → 看自己填的日期。mainDates＝精舍車設定的日期
+ */
+function onOtherDay(own, carDate, mainDates) {
+  if (!own.date && !own.time) return false
+  const day = normDate(carDate) || own.date
+  const mains = mainDates.map(normDate).filter(Boolean)
+  return !!day && mains.length > 0 && !mains.includes(day)
+}
+
+/**
  * 計算一個人的時間欄位
  * @param {object} reg 報名（讀 answers.arrive_time／leave_time）
- * @param {{ timeSettings?:object, upKind?:'large'|'small'|null, downKind?:'large'|'small'|null, isVolunteer?:boolean }} ctx
+ * @param {{ timeSettings?:object, upKind?:'large'|'small'|null, downKind?:'large'|'small'|null, upCarDate?:string|null, downCarDate?:string|null, isVolunteer?:boolean }} ctx
+ *   upCarDate／downCarDate＝已排精舍車的日期（還沒排車不用給）
  */
-export function computeTimes(reg, { timeSettings, upKind = null, downKind = null, isVolunteer = false } = {}) {
+export function computeTimes(reg, { timeSettings, upKind = null, downKind = null, upCarDate = null, downCarDate = null, isVolunteer = false } = {}) {
   const ts = withDefaultTimeSettings(timeSettings)
   const ans = reg?.answers || {}
   const own = { arrive: splitDateTime(ans.arrive_time), leave: splitDateTime(ans.leave_time) }
   const upShuttle = ridesShuttle(reg, 'up', upKind)
+    && !onOtherDay(own.arrive, upCarDate, [ts.shuttle.depart_date, ts.shuttle.arrive_date])
   const downShuttle = ridesShuttle(reg, 'down', downKind)
+    && !onOtherDay(own.leave, downCarDate, [ts.shuttle.leave_date])
 
   let arrive
-  if (own.arrive.date || own.arrive.time) arrive = own.arrive
-  else if (upShuttle) arrive = { date: normDate(ts.shuttle.arrive_date), time: normTime(ts.shuttle.arrive_time) }
+  if (upShuttle) arrive = { date: normDate(ts.shuttle.arrive_date), time: normTime(ts.shuttle.arrive_time) }
+  else if (own.arrive.date || own.arrive.time) arrive = own.arrive
   else arrive = { date: normDate(ts.default.arrive_date), time: normTime(ts.default.arrive_time) }
 
   let leave
-  if (own.leave.date || own.leave.time) leave = own.leave
-  else if (downShuttle) leave = { date: normDate(ts.shuttle.leave_date), time: normTime(ts.shuttle.leave_time) }
+  if (downShuttle) leave = { date: normDate(ts.shuttle.leave_date), time: normTime(ts.shuttle.leave_time) }
+  else if (own.leave.date || own.leave.time) leave = own.leave
   else leave = { date: normDate(ts.default.leave_date), time: normTime(ts.default.leave_time) }
 
   const depart = upShuttle
     ? { date: normDate(ts.shuttle.depart_date), time: normTime(ts.shuttle.depart_time) }
-    : { date: '', time: '' }
+    : departBefore(arrive, ts.default.travel_minutes)
 
   const serve = isVolunteer ? { start: arrive, end: leave } : { start: { date: '', time: '' }, end: { date: '', time: '' } }
 

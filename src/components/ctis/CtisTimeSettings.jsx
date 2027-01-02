@@ -1,7 +1,8 @@
-// CTIS 匯出 ②：活動時間設定——各餐時間、精舍車時間、其他人預設時間。
+// CTIS 匯出 ②：活動時間設定——各餐時間、精舍車時間、其他人預設時間與車程。
 // 只負責輸入；預設值與日期帶入由上層用 withEventDates（src/lib/ctis/ctisTimes.js）補好再傳進來。
 // 精舍車或其他人預設有空白時，上方顯示黃色提醒（判斷用 missingTimeSettings）。
-import { missingTimeSettings, MISSING_TIME_MSG } from '../../lib/ctis/ctisTimes'
+import { missingTimeSettings } from '../../lib/ctis/ctisTimes'
+import CtisTravelTime from './CtisTravelTime'
 
 const inputCls = 'border border-gray-300 rounded-lg px-2 py-1.5 text-base bg-white'
 
@@ -25,7 +26,7 @@ function Block({ title, desc, children }) {
   )
 }
 
-export default function CtisTimeSettings({ value, onChange }) {
+export default function CtisTimeSettings({ value, onChange, travelDefault, onSaveTravelDefault }) {
   const set = (group, key, v) => onChange({ ...value, [group]: { ...value[group], [key]: v } })
   const pair = (group, prefix, label) => (
     <DateTimeInput
@@ -43,7 +44,7 @@ export default function CtisTimeSettings({ value, onChange }) {
     <div className="space-y-6">
       {missing.length > 0 && (
         <div className="bg-yellow-50 border border-yellow-300 rounded-xl px-4 py-3 text-base text-yellow-900">
-          <p className="font-medium">⚠️ {MISSING_TIME_MSG}</p>
+          <p className="font-medium">⚠️ 還有空白沒填，匯出時對應的欄位會是空的</p>
           <p className="mt-1">目前空白：{missing.join('、')}</p>
         </div>
       )}
@@ -61,7 +62,7 @@ export default function CtisTimeSettings({ value, onChange }) {
 
       <Block
         title="🚌 精舍車"
-        desc="搭精舍車（含精舍小車）的人，沒有自己填到達／離開時間的話，會用這裡的時間。去程、回程分開看：例如只有去程搭精舍車，抵寺用這裡、離寺用下面「其他人」的時間。"
+        desc="搭精舍車（含精舍小車）的人一律用這裡的時間，不看他自己填的；只有搭其他日期的車、又自己填了時間的人，才用他自己填的。去程、回程分開看：例如只有去程搭精舍車，抵寺用這裡、離寺用下面「其他人」的時間。"
       >
         {pair('shuttle', 'depart', '出發')}
         {pair('shuttle', 'arrive', '抵寺')}
@@ -69,11 +70,17 @@ export default function CtisTimeSettings({ value, onChange }) {
       </Block>
 
       <Block
-        title="🚗 其他人預設"
+        title="🚗 其他人預設（沒有搭精舍車的人）"
         desc="沒有填到達時間的信眾，會用這裡的時間（例如搭學員的車、自行開車、沒有填交通方式的人）。有自己填到達／離開時間的人，一律用他自己填的。"
       >
         {pair('default', 'arrive', '抵寺')}
         {pair('default', 'leave', '離寺')}
+        <CtisTravelTime
+          minutes={value.default.travel_minutes}
+          onChange={v => set('default', 'travel_minutes', v)}
+          defaultMinutes={travelDefault}
+          onSaveDefault={onSaveTravelDefault}
+        />
       </Block>
 
       <p className="text-sm text-gray-500">日期一開始會先帶入活動的開始日、結束日，可以自己改。改完記得按上方「儲存設定」。</p>

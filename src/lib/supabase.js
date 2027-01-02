@@ -200,6 +200,7 @@ export {
   getCtisSettings,
   saveCtisSettings,
   getCtisMemory,
+  saveTravelDefault,
   getCtisOverrides,
   saveCtisOverride,
   clearCtisOverride,

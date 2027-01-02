@@ -31,6 +31,10 @@ export function isValidRideInfo(v) {
   })
 }
 
+// CTIS 規定必填的計算欄：模板說明沒寫「必填」也要檢查
+const ALWAYS_REQUIRED_CALC = ['depart_date', 'depart_time']
+const ruleOf = col => (ALWAYS_REQUIRED_CALC.includes(col?.mapping?.calc) ? { ...col.rule, required: true } : col?.rule)
+
 function isValidDate(v) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v)
   if (!m) return false
@@ -77,7 +81,7 @@ export function validateCtisRows(columns, rows) {
     }
     let hasRed = false, hasYellow = false
     const cells = row.cells.map((cell, i) => {
-      const red = validateCell(cell.value, columns[i]?.rule, valueOf)
+      const red = validateCell(cell.value, ruleOf(columns[i]), valueOf)
       const reasons = red ? [red] : [...(cell.flags || [])]
       const level = red ? 'red' : reasons.length ? 'yellow' : null
       if (level === 'red') { hasRed = true; redCells++ }

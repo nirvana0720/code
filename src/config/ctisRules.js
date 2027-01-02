@@ -6,6 +6,9 @@
 export const CTIS_ID_HEADER = '學員編號'
 export const CTIS_NAME_HEADER = '姓名'
 
+// 精舍預設車程存在 ctis_column_memory 的這個鍵（不是欄名，不會跟模板欄位相撞），mapping＝{ travel_minutes }
+export const TRAVEL_DEFAULT_KEY = '【精舍預設】車程'
+
 // 各餐預設時間（每場活動可在「活動時間設定」改）
 export const DEFAULT_MEAL_TIMES = { breakfast: '06:00', lunch: '11:30', dinner: '17:30' }
 
@@ -74,6 +77,6 @@ export function defaultTimeSettings() {
   return {
     meals: { ...DEFAULT_MEAL_TIMES },
     shuttle: { depart_date: '', depart_time: '', arrive_date: '', arrive_time: '', leave_date: '', leave_time: '' },
-    default: { arrive_date: '', arrive_time: '', leave_date: '', leave_time: '' },
+    default: { arrive_date: '', arrive_time: '', leave_date: '', leave_time: '', travel_minutes: null },
   }
 }

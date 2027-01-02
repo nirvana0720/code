@@ -212,10 +212,12 @@ test('邊界：多日活動取去程第一天、回程最後一天', () => {
 })
 
 // ── 時間與用齋 ──────────────────────────────────────────────
-test('時間：自己填的優先；搭精舍車用 shuttle；其他人用 default', () => {
-  const own = computeTimes(reg('r1', { arrive_time: '2027-01-15T09:30', leave_time: '2027-01-15 16:00' }), { timeSettings, upKind: 'large', downKind: 'large' })
+test('時間：搭精舍車一律用 shuttle；其他人自己填的優先，沒填用 default', () => {
+  const answers = { arrive_time: '2027-01-15T09:30', leave_time: '2027-01-15 16:00' }
+  const own = computeTimes(reg('r1', answers), { timeSettings, upKind: 'small', downKind: 'small' })
   assert.deepEqual([own.arrive_date, own.arrive_time, own.leave_time], ['2027-01-15', '09:30', '16:00'])
-  assert.equal(own.depart_time, '05:00')
+  const shuttle = computeTimes(reg('r1', answers), { timeSettings, upKind: 'large', downKind: 'large' })
+  assert.deepEqual([shuttle.depart_time, shuttle.arrive_time, shuttle.leave_time], ['05:00', '07:30', '18:00'])
   const bus = computeTimes(reg('r1', {}), { timeSettings, upKind: 'large', downKind: null })
   assert.deepEqual([bus.arrive_time, bus.leave_time, bus.depart_date], ['07:30', '17:00', '2027-01-15'])
   const car = computeTimes(reg('r1', {}), { timeSettings, upKind: 'small', downKind: 'small' })

@@ -3,12 +3,13 @@
 // 所有計算都呼叫 src/lib/ctis/（第 1 批），這裡只管畫面、草稿與存檔。有未存檔的修改時，切換分頁或離開前會提醒。
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  getCtisSettings, getCtisMemory, saveCtisSettings, appendEventFields,
+  getCtisSettings, getCtisMemory, saveCtisSettings, saveTravelDefault, appendEventFields,
   getEventFields, getEventSessionFields, getEventSessions,
 } from '../../lib/supabase'
 import { suggestAllMappings, dropInvalidOneIfAnswered } from '../../lib/ctis/ctisSuggest'
 import { candidateColumnsForFields, applyCreatedFields } from '../../lib/ctis/ctisFieldsFromTemplate'
 import { withEventDates } from '../../lib/ctis/ctisTimes'
+import { withTravelDefault } from '../../lib/ctis/ctisTravel'
 import { headerKey } from '../../lib/ctis/ctisHeader'
 import CtisTemplateUpload from './CtisTemplateUpload'
 import CtisColumnMapTable from './CtisColumnMapTable'
@@ -90,6 +91,7 @@ export default function CtisExportTab({ event, registrationCount = 0, onFieldsCh
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [memory, setMemory] = useState([])
+  const [travelDefault, setTravelDefault] = useState(null) // 精舍預設車程（分鐘）
   const [fields, setFields] = useState([])
   const [sessionFields, setSessionFields] = useState([])
   const [sessions, setSessions] = useState([])
@@ -123,10 +125,11 @@ export default function CtisExportTab({ event, registrationCount = 0, onFieldsCh
       template_name: s.template_name ?? null,
       // 不是「需填1」的欄卻勾著「有回答就填 1」→ 自動取消
       columns: dropInvalidOneIfAnswered(s.columns || []),
-      time_settings: withEventDates(s.time_settings, event),
+      time_settings: withTravelDefault(withEventDates(s.time_settings, event), memRes.travelDefault),
       include_rejected: !!s.include_rejected,
     }
     setMemory(memRes.memory)
+    setTravelDefault(memRes.travelDefault)
     setFields(fRes.fields)
     setSessionFields(sfRes.fields)
     setSessions(sRes.sessions)
@@ -188,6 +191,14 @@ export default function CtisExportTab({ event, registrationCount = 0, onFieldsCh
     if (!success) { setError(err); return }
     setSavedSnapshot(JSON.stringify(draft))
     setMsg('✅ 已儲存 CTIS 批次報名設定，欄位對應也記下來了，下次其他活動用同樣的欄名會自動帶入。')
+  }
+
+  /** 把車程存成精舍預設（新活動自動帶入）。回傳錯誤訊息（成功回 null） */
+  async function handleSaveTravelDefault(minutes) {
+    const res = await saveTravelDefault(minutes)
+    if (!res.success) return res.error
+    setTravelDefault(minutes)
+    return null
   }
 
   /** 「也匯出未核准的人」：只改這一項並馬上存（用上次儲存的設定，不會連帶存到還沒儲存的其他修改）。回傳錯誤訊息（成功回 null） */
@@ -294,7 +305,12 @@ export default function CtisExportTab({ event, registrationCount = 0, onFieldsCh
       )}
 
       {section === 'time' && (
-        <CtisTimeSettings value={draft.time_settings} onChange={time_settings => update({ time_settings })} />
+        <CtisTimeSettings
+          value={draft.time_settings}
+          onChange={time_settings => update({ time_settings })}
+          travelDefault={travelDefault}
+          onSaveTravelDefault={handleSaveTravelDefault}
+        />
       )}
 
       {section === 'preview' && (

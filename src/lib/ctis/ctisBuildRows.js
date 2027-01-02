@@ -159,7 +159,11 @@ export function buildCtisRows(input) {
     const ctis = resolveCtisId(reg, { overrides: ovValues, hostStudents })
     const transport = computeTransport(reg, { carIndex, event })
     const isVolunteer = isVolunteerReg(reg, cols, fieldsByKey)
-    const times = computeTimes(reg, { timeSettings, upKind: transport.up.kind, downKind: transport.down.kind, isVolunteer })
+    const carDate = d => (d.fromCar ? d.date : null)
+    const times = computeTimes(reg, {
+      timeSettings, upKind: transport.up.kind, downKind: transport.down.kind,
+      upCarDate: carDate(transport.up), downCarDate: carDate(transport.down), isVolunteer,
+    })
     const nameParts = splitName(name)
 
     const cells = cols.map(col => {

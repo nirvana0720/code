@@ -262,12 +262,12 @@ test('預覽：預設時間空白 → 抵寺時／護持起時標黃，原因白
 test('② 活動時間設定：精舍車或其他人預設有空白 → 列出空白項目', () => {
   const full = {
     shuttle: { depart_date: '2027-01-15', depart_time: '05:00', arrive_date: '2027-01-15', arrive_time: '07:30', leave_date: '2027-01-15', leave_time: '18:00' },
-    default: { arrive_date: '2027-01-15', arrive_time: '08:00', leave_date: '2027-01-15', leave_time: '17:00' },
+    default: { arrive_date: '2027-01-15', arrive_time: '08:00', leave_date: '2027-01-15', leave_time: '17:00', travel_minutes: 150 },
   }
   assert.deepEqual(missingTimeSettings(full), [])
   const partial = { ...full, shuttle: { ...full.shuttle, depart_time: '' }, default: { ...full.default, leave_time: '' } }
   assert.deepEqual(missingTimeSettings(partial), ['精舍車出發時間', '其他人離寺時間'])
-  assert.equal(missingTimeSettings({}).length, 10)
+  assert.equal(missingTimeSettings({}).length, 11)
   assert.match(MISSING_TIME_MSG, /② 活動時間設定/)
 })
 

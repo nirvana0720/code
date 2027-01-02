@@ -6,7 +6,8 @@ import { setApprovalStatus } from '../approvalApi'
 import { normalizeHeader } from '../ctis/ctisHeader'
 import { withDefaultTimeSettings } from '../ctis/ctisTimes'
 import { refreshColumnRules } from '../ctis/ctisNoteRule'
-import { CTIS_ID_HEADER } from '../../config/ctisRules'
+import { normMinutes } from '../ctis/ctisTravel'
+import { CTIS_ID_HEADER, TRAVEL_DEFAULT_KEY } from '../../config/ctisRules'
 
 const BATCH = 200
 const NAME_BATCH = 50 // 中文姓名放進網址會變長，一次少查一點
@@ -61,11 +62,27 @@ export async function saveCtisSettings(eventId, { template_name, columns, time_s
   return { success: true, error: null }
 }
 
-/** 讀全部欄位對應記憶 */
+/** 讀全部欄位對應記憶；travelDefault＝精舍預設車程（分鐘，沒存過回 null） */
 export async function getCtisMemory() {
   const { data, error } = await supabase.from('ctis_column_memory').select('norm_header, mapping, updated_at')
-  if (error) return { memory: [], error: friendly(error, '讀取欄位對應記憶失敗。') }
-  return { memory: data || [], error: null }
+  if (error) return { memory: [], travelDefault: null, error: friendly(error, '讀取欄位對應記憶失敗。') }
+  const rows = data || []
+  return {
+    memory: rows.filter(r => r.norm_header !== TRAVEL_DEFAULT_KEY),
+    travelDefault: normMinutes(rows.find(r => r.norm_header === TRAVEL_DEFAULT_KEY)?.mapping?.travel_minutes),
+    error: null,
+  }
+}
+
+/** 存精舍預設車程（全系統一份，所有活動共用） */
+export async function saveTravelDefault(minutes) {
+  const n = normMinutes(minutes)
+  if (n === null) return { success: false, error: '請先填車程。' }
+  const { error } = await supabase.from('ctis_column_memory').upsert(
+    { norm_header: TRAVEL_DEFAULT_KEY, mapping: { travel_minutes: n }, updated_at: new Date().toISOString() },
+    { onConflict: 'norm_header' })
+  if (error) return { success: false, error: friendly(error, '儲存精舍預設車程失敗，請再試一次。') }
+  return { success: true, error: null }
 }
 
 /** 讀本活動所有報名的手改格子 */

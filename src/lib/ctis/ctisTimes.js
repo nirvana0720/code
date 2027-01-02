@@ -73,7 +73,7 @@ export function withEventDates(ts, event) {
 // 有日期沒有時間的提醒（預覽的黃格、② 活動時間設定頁上方共用）
 export const MISSING_TIME_MSG = '有日期沒有時間，請到② 活動時間設定填精舍車或其他人的預設時間'
 
-const TIME_SETTING_LABELS = [
+export const TIME_SETTING_LABELS = [
   ['shuttle', 'depart', '精舍車出發'], ['shuttle', 'arrive', '精舍車抵寺'], ['shuttle', 'leave', '精舍車離寺'],
   ['default', 'arrive', '其他人抵寺'], ['default', 'leave', '其他人離寺'],
 ]

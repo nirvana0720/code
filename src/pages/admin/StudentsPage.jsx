@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useRef, useMemo } from 'react'
 import * as XLSX from '@e965/xlsx'
 import { QRCodeSVG } from 'qrcode.react'
 import AdminLayout from '../../components/AdminLayout'
-import { getAllStudents, importStudents, setStudentActive, refreshClassRoster, deactivateStudentsByIds, getClassLeaders } from '../../lib/supabase'
+import { getAllStudents, importStudents, setStudentActive, refreshClassRoster, deactivateStudentsByIds, getClassLeaders, getAllDharmaNames } from '../../lib/supabase'
 import { getBindingUrl } from '../../lib/lineBinding'
 import { getStaleClassSummary, removeStaleClasses, getMissingActiveStudents, deactivateStudents } from '../../lib/rosterCleanup'
 import RosterCleanupPanel from '../../components/RosterCleanupPanel'
@@ -69,7 +69,8 @@ async function exportStudents() {
 export default function StudentsPage() {
   const [students, setStudents] = useState([])
   const [search, setSearch] = useState('')
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [dharmaNames, setDharmaNames] = useState(null) // { 學員編號: 法名 }；null＝還沒讀到，或資料庫還沒執行第 99 項（不顯示法名欄）
   const [showInactive, setShowInactive] = useState(false)
 
   // 匯入狀態
@@ -123,15 +124,15 @@ export default function StudentsPage() {
 
   const load = useCallback(async (q = '') => {
     setLoading(true)
-    const { students: data } = await getAllStudents(q)
+    const [{ students: data }, dharma] = await Promise.all([getAllStudents(q), getAllDharmaNames()])
     setStudents(data)
+    setDharmaNames(dharma.error ? null : dharma.names)
     setLoading(false)
   }, [])
 
-  useEffect(() => { load() }, [load])
-
+  // 打開頁面立刻讀一次；輸入搜尋時等停下來 0.3 秒再讀
   useEffect(() => {
-    const t = setTimeout(() => load(search), 300)
+    const t = setTimeout(() => load(search), search ? 300 : 0)
     return () => clearTimeout(t)
   }, [search, load])
 
@@ -996,6 +997,7 @@ export default function StudentsPage() {
               <tr className="border-b border-gray-100 bg-gray-50">
                 <th className="text-left px-4 py-3 font-medium text-gray-600">學員編號</th>
                 <th className="text-left px-4 py-3 font-medium text-gray-600">姓名</th>
+                {dharmaNames && <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">法名</th>}
                 <th className="text-left px-4 py-3 font-medium text-gray-600">班別</th>
                 <th className="text-left px-4 py-3 font-medium text-gray-600">電話</th>
                 <th className="text-left px-4 py-3 font-medium text-gray-600">狀態</th>
@@ -1031,6 +1033,11 @@ export default function StudentsPage() {
                         )}
                       </button>
                     </td>
+                    {dharmaNames && (
+                      <td className={`px-4 py-3 whitespace-nowrap ${inactive ? 'text-gray-300' : 'text-gray-600'}`}>
+                        {dharmaNames[s.student_id] || <span className="text-gray-300">—</span>}
+                      </td>
+                    )}
                     <td className="px-4 py-3 text-gray-600">
                       {s.student_classes && s.student_classes.length > 0
                         ? s.student_classes.map((c, i) => (

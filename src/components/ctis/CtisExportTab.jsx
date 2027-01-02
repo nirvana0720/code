@@ -14,6 +14,7 @@ import { headerKey } from '../../lib/ctis/ctisHeader'
 import CtisTemplateUpload from './CtisTemplateUpload'
 import CtisColumnMapTable from './CtisColumnMapTable'
 import CtisCreateFieldsModal from './CtisCreateFieldsModal'
+import CtisDateWarning from './CtisDateWarning'
 import CtisTimeSettings from './CtisTimeSettings'
 import CtisPreviewTable from './CtisPreviewTable'
 import { fieldOptionValue } from './CtisColumnMapRow'
@@ -286,6 +287,8 @@ export default function CtisExportTab({ event, registrationCount = 0, onFieldsCh
 
       {error && <p className="text-base text-red-600">{error}</p>}
       {msg && <p className="text-base text-green-700 px-3 py-2 bg-green-50 border border-green-200 rounded-lg">{msg}</p>}
+
+      {section !== 'map' && <CtisDateWarning timeSettings={draft.time_settings} event={event} />}
 
       {section === 'map' && (
         <>

@@ -23,6 +23,25 @@ export async function getDharmaNames(studentIds) {
 }
 
 /**
+ * 學員管理清單用：一次讀所有有法名的人（只取編號與法名，每次 1000 筆）
+ * @returns {{ names: Object<string,string>, error: string|null }}
+ */
+export async function getAllDharmaNames() {
+  const PAGE = 1000
+  const names = {}
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase.from('students').select('student_id, dharma_name')
+      .not('dharma_name', 'is', null).order('student_id', { ascending: true }).range(from, from + PAGE - 1)
+    if (error) {
+      console.warn('[法名] 讀取失敗：', error.message)
+      return { names: {}, error: '讀取法名失敗' }
+    }
+    for (const s of data || []) if (s.dharma_name) names[s.student_id] = s.dharma_name
+    if (!data || data.length < PAGE) return { names, error: null }
+  }
+}
+
+/**
  * 匯入時存法名：只寫檔案裡有填的人，空白不會清掉原本的法名。學員必須已經在 students 裡。
  * @param {Array<{student_id, name, dharma_name}>} rows
  */

@@ -145,6 +145,29 @@ export async function getCtisExportData(eventId) {
   }
 }
 
+/** 匯出取消名單需要的資料：本活動的取消紀錄、目前的報名（排除已重新報名的人）、取消者與代報者的學員資料 */
+export async function getCtisCancelData(eventId) {
+  const [chgRes, expRes] = await Promise.all([
+    supabase.from('registration_changes')
+      .select('registration_id, student_id, host_student_id, student_name, change_type, old_answers, changed_at')
+      .eq('event_id', eventId).eq('change_type', 'cancelled').order('changed_at', { ascending: false }),
+    getCtisExportData(eventId),
+  ])
+  if (chgRes.error) return { data: null, error: friendly(chgRes.error, '讀取取消紀錄失敗，請關閉視窗再試一次。') }
+  if (expRes.error) return { data: null, error: expRes.error }
+
+  const changes = chgRes.data || []
+  const ids = [...new Set(changes.flatMap(c => [c.student_id, c.host_student_id]).filter(Boolean))]
+  const students = []
+  for (const batch of chunk(ids, BATCH)) {
+    const { data, error } = await supabase.from('students').select('student_id, name, ctis_student_id').in('student_id', batch)
+    if (error) return { data: null, error: friendly(error, '讀取取消者的學員資料失敗，請關閉視窗再試一次。') }
+    students.push(...(data || []))
+  }
+  const { registrations, overrides, hostStudents } = expRes.data
+  return { data: { changes, registrations, overrides, hostStudents, students }, error: null }
+}
+
 /**
  * 親友填 CTIS 學編：學編不存在 → 新增學員（不用 importStudents 的 upsert，避免覆蓋）；
  * 已存在 → 不新增。最後在這筆報名寫一格手改（學員編號）。報名本身維持親友身分不動。

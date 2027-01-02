@@ -1,6 +1,6 @@
 // CTIS 匯出 ③：預覽與匯出——依模板欄位順序組出整張表（紅＝錯誤、黃＝系統猜的要確認），
 // 任一格可點開修改（手改格），統計列、只看有問題的列、下載 Excel、匯出後標成「CTIS已報名」。
-// 下方是「需手動報名」清單（CtisManualList）。所有計算一律呼叫 src/lib/ctis/，這裡只管畫面。
+// 「匯出取消名單」開 CtisCancelModal；下方是「需手動報名」清單（CtisManualList）。所有計算一律呼叫 src/lib/ctis/，這裡只管畫面。
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   getCtisExportData, getCtisOverrides, saveCtisOverride, clearCtisOverride, markExportedAsCtisRegistered,
@@ -12,6 +12,7 @@ import {
   cellReasonTexts, previewSummary, filterProblemRows, regIdsToMarkCtisRegistered,
 } from '../../lib/ctis/ctisPreview'
 import CtisManualList from './CtisManualList'
+import CtisCancelModal from './CtisCancelModal'
 
 // 固定在左邊不跟著捲的三欄（比對去日期後的欄名）與寬度（rem）
 const STICKY_WIDTHS = { No: 4, 學員編號: 9, 姓名: 7 }
@@ -104,6 +105,7 @@ export default function CtisPreviewTable({ event, columns, timeSettings, include
   const [loadError, setLoadError] = useState('')
   const [onlyProblems, setOnlyProblems] = useState(false)
   const [editing, setEditing] = useState(null) // { regId, ci }
+  const [showCancel, setShowCancel] = useState(false)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const [error, setError] = useState('')
@@ -216,7 +218,7 @@ export default function CtisPreviewTable({ event, columns, timeSettings, include
             <span className="text-yellow-700">黃色 <b>{summary.yellow}</b> 格</span>、
             需手動報名 <b>{summary.manual}</b> 人
           </p>
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
             <button onClick={load} disabled={loading || busy}
               className="border border-gray-300 text-gray-700 hover:bg-gray-50 text-base px-4 py-2 rounded-lg disabled:opacity-50">
               {loading ? '讀取中…' : '🔄 重新讀取'}
@@ -224,6 +226,10 @@ export default function CtisPreviewTable({ event, columns, timeSettings, include
             <button onClick={handleDownload} disabled={dirty || busy || summary.exportable === 0}
               className="bg-green-600 hover:bg-green-700 text-white text-base font-semibold px-5 py-2 rounded-lg disabled:opacity-40">
               ⬇️ 下載 Excel
+            </button>
+            <button onClick={() => { setMsg(''); setError(''); setShowCancel(true) }} disabled={busy}
+              className="border border-red-300 text-red-700 hover:bg-red-50 text-base font-medium px-4 py-2 rounded-lg disabled:opacity-50">
+              匯出取消名單
             </button>
           </div>
         </div>
@@ -291,6 +297,14 @@ export default function CtisPreviewTable({ event, columns, timeSettings, include
       </div>
 
       <CtisManualList rows={view.manual} allRows={view.allRows} registrations={data.registrations} onDone={load} />
+
+      {showCancel && (
+        <CtisCancelModal
+          event={event}
+          onClose={() => setShowCancel(false)}
+          onDownloaded={text => { setShowCancel(false); setMsg(text) }}
+        />
+      )}
 
       {editRow && (
         <CellEditor

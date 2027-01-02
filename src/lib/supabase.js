@@ -204,6 +204,7 @@ export {
   saveCtisOverride,
   clearCtisOverride,
   getCtisExportData,
+  getCtisCancelData,
   assignCtisIdToGuest,
   setStudentCtisId,
   markExportedAsCtisRegistered,

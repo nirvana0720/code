@@ -133,14 +133,15 @@ function calcValue(mapping, ctx) {
  * @param {{
  *   event:object, columns:Array<{header,note,rule,mapping}>, registrations:Array, fields?:Array,
  *   cars?:Array, overrides?:Array<{registration_id,norm_header,value,updated_at}>,
- *   hostStudents?:Array<{student_id,name,origin_host_student_id}>, timeSettings?:object, includeRejected?:boolean
+ *   hostStudents?:Array<{student_id,name,origin_host_student_id}>, timeSettings?:object, includeRejected?:boolean,
+ *   dharmaNames?:Object<string,string> 學員編號→法名
  * }} input
  * @returns {{ columns:Array, rows:Array, exportable:Array, manual:Array }}
  */
 export function buildCtisRows(input) {
   const {
     event = {}, columns = [], registrations = [], fields = [], cars = [], overrides = [],
-    hostStudents = [], timeSettings, includeRejected = false,
+    hostStudents = [], timeSettings, includeRejected = false, dharmaNames = {},
   } = input || {}
 
   const cols = columns.map(c => ({ ...c, ...normalizeHeader(c.header, event) }))
@@ -177,7 +178,8 @@ export function buildCtisRows(input) {
         } else if (m.source === 'name') systemValue = trimName(name)
         else if (m.source === 'surname') { systemValue = nameParts.surname; flags.push(YELLOW.SPLIT_NAME) }
         else if (m.source === 'given_name') { systemValue = nameParts.given; flags.push(YELLOW.SPLIT_NAME) }
-        else systemValue = '' // seq 等分群後再填；dharma_name 系統沒有
+        else if (m.source === 'dharma_name') systemValue = dharmaNames[reg.student_id || ctis.id] || ''
+        else systemValue = '' // seq 等分群後再填
       } else if (m.kind === 'field') systemValue = fieldValue(reg, m, fieldsByKey, col.rule?.allowed)
       else if (m.kind === 'calc') {
         systemValue = calcValue(m, { transport, times, colDate: col.date, event, timeSettings })

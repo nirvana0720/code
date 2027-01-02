@@ -5,6 +5,7 @@
 // 只整理資料，不連線、不碰畫面。
 
 import { resolveCtisId } from './ctisBuildRows'
+import { DHARMA_HEADER } from './ctisDharma'
 import { CTIS_ID_HEADER, CTIS_NAME_HEADER } from '../../config/ctisRules'
 
 const isAStudentId = id => /^A/i.test(String(id || ''))
@@ -32,10 +33,10 @@ function collectActive(registrations, overrides, hostStudents) {
 }
 
 /**
- * @param {{changes, registrations, overrides, hostStudents, students}} data students＝取消者目前的學員資料（姓名、CTIS 學編）
- * @returns {{ exportable: Array<{key,ctisId,name,cancelledAt}>, manual: Array<{key,name,host,reason,cancelledAt}> }} 都是最近取消的在前
+ * @param {{changes, registrations, overrides, hostStudents, students, dharmaNames}} data students＝取消者目前的學員資料（姓名、CTIS 學編）；dharmaNames＝學員編號→法名
+ * @returns {{ exportable: Array<{key,ctisId,name,dharmaName,cancelledAt}>, manual: Array<{key,name,host,reason,cancelledAt}> }} 都是最近取消的在前
  */
-export function buildCancelList({ changes, registrations, overrides, hostStudents, students }) {
+export function buildCancelList({ changes, registrations, overrides, hostStudents, students, dharmaNames = {} }) {
   const active = collectActive(registrations, overrides, hostStudents)
   const stuById = new Map((students || []).map(s => [s.student_id, s]))
   const cancelled = (changes || [])
@@ -63,7 +64,7 @@ export function buildCancelList({ changes, registrations, overrides, hostStudent
     const key = idKey(ctisId || c.student_id)
     if (active.ids.has(idKey(c.student_id)) || active.ids.has(key) || seen.has(key)) continue
     seen.add(key)
-    if (ctisId) exportable.push({ key, ctisId, name, cancelledAt: c.changed_at })
+    if (ctisId) exportable.push({ key, ctisId, name, dharmaName: dharmaNames[c.student_id] || '', cancelledAt: c.changed_at })
     else manual.push({ key, name, host: '', reason: 'A 開頭學員，還沒有登記 CTIS 學編', cancelledAt: c.changed_at })
   }
   return { exportable, manual }
@@ -75,7 +76,7 @@ export function cancelledSince(rows, since) {
   return Number.isNaN(t) ? (rows || []) : (rows || []).filter(r => new Date(r.cancelledAt).getTime() >= t)
 }
 
-/** 匯出內容：只有學員編號、姓名兩欄 */
+/** 匯出內容：學員編號、姓名、法名三欄，跟 CTIS「下載Excel篩選格式檔」一樣 */
 export function cancelListAoa(rows) {
-  return [[CTIS_ID_HEADER, CTIS_NAME_HEADER], ...(rows || []).map(r => [r.ctisId, r.name])]
+  return [[CTIS_ID_HEADER, CTIS_NAME_HEADER, DHARMA_HEADER], ...(rows || []).map(r => [r.ctisId, r.name, r.dharmaName || ''])]
 }

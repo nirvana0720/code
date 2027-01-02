@@ -42,8 +42,9 @@ test('A 開頭：有登記用 CTIS 學編，沒登記列手動', () => {
   const r = build({
     changes: [cancel('r1', 'A115001', '王範例', T(1)), cancel('r2', 'A115002', '陳範例', T(1))],
     students: [{ student_id: 'A115001', name: '王範例', ctis_student_id: '100000009' }, { student_id: 'A115002', name: '陳範例' }],
+    dharmaNames: { A115001: '傳二' },
   })
-  assert.deepEqual(r.exportable.map(x => x.ctisId), ['100000009'])
+  assert.deepEqual(r.exportable.map(x => [x.ctisId, x.dharmaName]), [['100000009', '傳二']])
   assert.deepEqual(r.manual.map(x => x.name), ['陳範例'])
 })
 test('訪客列手動並帶出代報者；同一訪客重新代報就不列', () => {
@@ -58,11 +59,11 @@ test('只列某個時間之後取消的；空白＝全部', () => {
   assert.equal(cancelledSince(rows, T(2)).length, 1)
   assert.equal(cancelledSince(rows, '').length, 2)
 })
-test('Excel 只有學員編號、姓名兩欄，學編是文字；檔名分得出來', () => {
-  const rows = [{ ctisId: '012345678', name: '王範例' }]
-  assert.deepEqual(cancelListAoa(rows), [['學員編號', '姓名'], ['012345678', '王範例']])
+test('Excel 是學員編號、姓名、法名三欄（沒有法名留空），學編是文字；檔名分得出來', () => {
+  const rows = [{ ctisId: '012345678', name: '王範例', dharmaName: '傳一' }, { ctisId: '2', name: '陳範例' }]
+  assert.deepEqual(cancelListAoa(rows), [['學員編號', '姓名', '法名'], ['012345678', '王範例', '傳一'], ['2', '陳範例', '']])
   const ws = XLSX.read(writeCtisCancelXlsx(rows), { type: 'array' }).Sheets.Sheet1
-  assert.equal(ws['!ref'], 'A1:B2')
+  assert.equal(ws['!ref'], 'A1:C3')
   assert.deepEqual([ws.A2.t, ws.A2.v], ['s', '012345678'])
   const ev = { name: '範例法會', date_start: '2027-02-06' }, now = new Date(2027, 0, 2)
   assert.equal(ctisCancelFileName(ev, now), '116_範例法會_CTIS取消名單_0102.xlsx')

@@ -1,4 +1,4 @@
-// 職責單一：純邏輯單元測試（unit_slot_logic.mjs、unit_approval_match.mjs、unit_approval_pdf.mjs、unit_auto_lock_time.mjs、unit_roster_cleanup.mjs、unit_car_change_alerts.mjs、unit_student_id.mjs、unit_student_delete.mjs、unit_event_retention.mjs、unit_event_copy.mjs、unit_dashboard_stats.mjs、unit_class_leaders.mjs、unit_leader_panel.mjs、unit_donor_page_mode.mjs、unit_donor_message.mjs、unit_ctis.mjs、unit_ctis_preview.mjs、unit_admin_home.mjs、unit_field_summary.mjs、unit_settings_summary.mjs、unit_session_field_summary.mjs、unit_dashboard_event_menu.mjs、unit_db_version.mjs、unit_trip_timing.mjs、unit_guest_note.mjs、unit_volunteer_group.mjs、unit_auto_arrange_precept.mjs、unit_dormitory_grouping.mjs、unit_styled_export.mjs、unit_seat_vice.mjs、unit_chore_times.mjs、unit_location_tag.mjs、unit_chore_label.mjs、unit_settings_setform.mjs、unit_ctis_guest_match.mjs、unit_ctis_cancel_list.mjs、unit_ctis_travel.mjs）的執行入口（把 --experimental-loader 換成官方建議的
+// 職責單一：純邏輯單元測試（unit_slot_logic.mjs、unit_approval_match.mjs、unit_approval_pdf.mjs、unit_auto_lock_time.mjs、unit_roster_cleanup.mjs、unit_car_change_alerts.mjs、unit_student_id.mjs、unit_student_delete.mjs、unit_event_retention.mjs、unit_event_copy.mjs、unit_dashboard_stats.mjs、unit_class_leaders.mjs、unit_leader_panel.mjs、unit_donor_page_mode.mjs、unit_donor_message.mjs、unit_ctis.mjs、unit_ctis_preview.mjs、unit_admin_home.mjs、unit_field_summary.mjs、unit_settings_summary.mjs、unit_session_field_summary.mjs、unit_dashboard_event_menu.mjs、unit_db_version.mjs、unit_trip_timing.mjs、unit_guest_note.mjs、unit_volunteer_group.mjs、unit_auto_arrange_precept.mjs、unit_dormitory_grouping.mjs、unit_styled_export.mjs、unit_seat_vice.mjs、unit_chore_times.mjs、unit_location_tag.mjs、unit_chore_label.mjs、unit_settings_setform.mjs、unit_ctis_guest_match.mjs、unit_ctis_cancel_list.mjs、unit_ctis_travel.mjs、unit_dharma_name.mjs）的執行入口（把 --experimental-loader 換成官方建議的
 // register() 寫法，避免每次跑都印一段 ExperimentalWarning）。
 // 執行：node test/run_unit.mjs（或雙擊 run_unit.bat）
 import { register } from 'node:module'
@@ -78,3 +78,5 @@ console.log('')
 await import('./unit_ctis_cancel_list.mjs')
 console.log('')
 await import('./unit_ctis_travel.mjs')
+console.log('')
+await import('./unit_dharma_name.mjs')

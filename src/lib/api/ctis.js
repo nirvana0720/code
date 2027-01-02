@@ -6,6 +6,8 @@ import { setApprovalStatus } from '../approvalApi'
 import { normalizeHeader } from '../ctis/ctisHeader'
 import { withDefaultTimeSettings } from '../ctis/ctisTimes'
 import { refreshColumnRules } from '../ctis/ctisNoteRule'
+import { upgradeDharmaColumns, upgradeDharmaMemory } from '../ctis/ctisDharma'
+import { getDharmaNames } from './dharmaNames'
 import { normMinutes } from '../ctis/ctisTravel'
 import { CTIS_ID_HEADER, TRAVEL_DEFAULT_KEY } from '../../config/ctisRules'
 
@@ -31,7 +33,7 @@ export async function getCtisSettings(eventId) {
   if (error) return { settings: emptySettings(eventId), error: friendly(error, '讀取 CTIS 批次報名設定失敗，請重新整理再試一次。') }
   if (!data) return { settings: emptySettings(eventId), error: null }
   return {
-    settings: { ...data, columns: refreshColumnRules(data.columns || []), time_settings: withDefaultTimeSettings(data.time_settings) },
+    settings: { ...data, columns: upgradeDharmaColumns(refreshColumnRules(data.columns || [])), time_settings: withDefaultTimeSettings(data.time_settings) },
     error: null,
   }
 }
@@ -68,7 +70,7 @@ export async function getCtisMemory() {
   if (error) return { memory: [], travelDefault: null, error: friendly(error, '讀取欄位對應記憶失敗。') }
   const rows = data || []
   return {
-    memory: rows.filter(r => r.norm_header !== TRAVEL_DEFAULT_KEY),
+    memory: upgradeDharmaMemory(rows.filter(r => r.norm_header !== TRAVEL_DEFAULT_KEY)),
     travelDefault: normMinutes(rows.find(r => r.norm_header === TRAVEL_DEFAULT_KEY)?.mapping?.travel_minutes),
     error: null,
   }
@@ -149,6 +151,13 @@ export async function getCtisExportData(eventId) {
     hostStudents.push(...(data || []))
   }
 
+  // 法名：學員本人、親友填的學編、系統認出的學員；讀不到就空白，不擋匯出
+  const { names: dharmaNames } = await getDharmaNames([
+    ...registrations.map(r => r.student_id),
+    ...ovRes.overrides.filter(o => o.norm_header === CTIS_ID_HEADER).map(o => o.value),
+    ...hostStudents.map(s => s.student_id),
+  ])
+
   return {
     data: {
       registrations,
@@ -156,6 +165,7 @@ export async function getCtisExportData(eventId) {
       sessionFields: sessFieldRes.data || [],
       cars: carRes.data || [],
       hostStudents,
+      dharmaNames,
       overrides: ovRes.overrides,
     },
     error: null,
@@ -181,8 +191,9 @@ export async function getCtisCancelData(eventId) {
     if (error) return { data: null, error: friendly(error, '讀取取消者的學員資料失敗，請關閉視窗再試一次。') }
     students.push(...(data || []))
   }
+  const { names: dharmaNames } = await getDharmaNames(changes.map(c => c.student_id))
   const { registrations, overrides, hostStudents } = expRes.data
-  return { data: { changes, registrations, overrides, hostStudents, students }, error: null }
+  return { data: { changes, registrations, overrides, hostStudents, students, dharmaNames }, error: null }
 }
 
 /**

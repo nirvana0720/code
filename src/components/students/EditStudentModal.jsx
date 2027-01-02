@@ -2,7 +2,7 @@
 // 最下方「刪除學員」：只有完全沒有報名、代報、功德主紀錄的學員才可以刪（見 getStudentDeleteBlockers）
 // A 開頭（非在籍）學員多一格「CTIS 學編」：CTIS 匯出時用這個學編（格式整理與檢查用 src/lib/ctis/ctisPreview.js）
 import { useState, useEffect } from 'react'
-import { updateStudentFull, getStudentDeleteBlockers, deleteStudent, getStudentBrief } from '../../lib/supabase'
+import { updateStudentFull, getStudentDeleteBlockers, deleteStudent, getStudentBrief, getDharmaNames } from '../../lib/supabase'
 import { toHalfWidth, normalizeCtisIdInput } from '../../lib/ctis/ctisPreview'
 import { describeDeleteBlockers, deleteFailedText, DELETE_INFO_TEXT } from '../../lib/studentDeleteHelpers'
 
@@ -17,6 +17,7 @@ function formFromStudent(student) {
     phone: student.phone || '',
     classes: classes.length > 0 ? classes : [{ class_name: '', group_name: '' }],
     ctis_student_id: student.ctis_student_id || '',
+    dharma_name: '',
   }
 }
 
@@ -28,6 +29,7 @@ export default function EditStudentModal({ student, onClose, onSaved, onDeleted 
   const [editSaving, setEditSaving] = useState(false)
   const showCtis = isAStudent(student.student_id)
   const [ctisLoaded, setCtisLoaded] = useState(!showCtis)
+  const [dharmaState, setDharmaState] = useState('loading') // loading｜ready｜unavailable（資料庫還沒執行第 99 項）
   const ctisCheck = editForm.ctis_student_id.trim() ? normalizeCtisIdInput(editForm.ctis_student_id) : { value: '', error: null }
 
   // 刪除學員：null＝查詢中；{ canDelete, message }＝查詢結果
@@ -40,6 +42,17 @@ export default function EditStudentModal({ student, onClose, onSaved, onDeleted 
     getStudentDeleteBlockers(student.student_id).then(blockers => {
       if (blockers.error) console.warn('[刪除學員] 查詢紀錄失敗：', blockers.error)
       if (alive) setDeleteCheck(describeDeleteBlockers(blockers))
+    })
+    return () => { alive = false }
+  }, [student.student_id])
+
+  // 法名：另外讀（學員清單沒有帶這一欄）；讀不到就不能改，也不會存，避免把原本的清掉
+  useEffect(() => {
+    let alive = true
+    getDharmaNames([student.student_id]).then(({ names, error }) => {
+      if (!alive) return
+      if (!error) setEditForm(f => ({ ...f, dharma_name: names[student.student_id] || '' }))
+      setDharmaState(error ? 'unavailable' : 'ready')
     })
     return () => { alive = false }
   }, [student.student_id])
@@ -86,6 +99,7 @@ export default function EditStudentModal({ student, onClose, onSaved, onDeleted 
         .filter(c => c.class_name.trim())
         .map(c => ({ class_name: c.class_name.trim(), group_name: c.group_name.trim() })),
     }
+    if (dharmaState === 'ready') payload.dharma_name = editForm.dharma_name.trim()
     if (showCtis) payload.ctis_student_id = ctisCheck.value || null
     const { success, error } = await updateStudentFull(editForm.student_id, payload)
     setEditSaving(false)
@@ -126,6 +140,18 @@ export default function EditStudentModal({ student, onClose, onSaved, onDeleted 
               value={editForm.name}
               onChange={e => setEditForm(f => ({ ...f, name: e.target.value }))}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+            />
+          </div>
+          <div>
+            <label htmlFor="edit-dharma-name" className="block text-sm font-medium text-gray-700 mb-1">法名</label>
+            <input
+              id="edit-dharma-name"
+              type="text"
+              value={editForm.dharma_name}
+              disabled={dharmaState !== 'ready'}
+              onChange={e => setEditForm(f => ({ ...f, dharma_name: e.target.value }))}
+              placeholder={{ loading: '讀取中…', unavailable: '目前無法使用', ready: '可留空；CTIS 匯出時自動帶入' }[dharmaState]}
+              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:bg-gray-50"
             />
           </div>
           <div>

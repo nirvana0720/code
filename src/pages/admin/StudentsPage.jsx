@@ -11,15 +11,16 @@ import EditStudentModal from '../../components/students/EditStudentModal'
 import ClassLeadersModal from '../../components/students/ClassLeadersModal'
 import { leaderBadgesByStudent } from '../../lib/classLeaders'
 import { downloadStudentList } from '../../lib/studentExport'
+import { parseZhongtaiSheet } from '../../lib/rosterSheet'
 
 // ── 下載模板 ─────────────────────────────────────────────────
 function downloadTemplate() {
   const ws = XLSX.utils.aoa_to_sheet([
-    ['學員編號', '姓名', '班級', '組別', '電話'],
-    ['115005662', '王大明', '初級日間班', '1 組', '0912345678'],
-    ['115005663', '李小華', '中級夜間班', '', ''],
+    ['學員編號', '姓名', '班級', '組別', '電話', '法名'],
+    ['115005662', '王大明', '初級日間班', '1 組', '0912345678', ''],
+    ['115005663', '李小華', '中級夜間班', '', '', ''],
   ])
-  ws['!cols'] = [{ wch: 14 }, { wch: 10 }, { wch: 16 }, { wch: 10 }, { wch: 14 }]
+  ws['!cols'] = [{ wch: 14 }, { wch: 10 }, { wch: 16 }, { wch: 10 }, { wch: 14 }, { wch: 10 }]
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, ws, '學員名單')
   XLSX.writeFile(wb, '學員匯入模板.xlsx')
@@ -31,6 +32,7 @@ const COL_ALIASES = {
   name: ['姓名', 'name', 'Name'],
   class_name: ['班級', '班別', 'class_name', 'ClassName'],
   group_name: ['組別', 'group_name', 'GroupName'],
+  dharma_name: ['法名'],
   phone: ['電話', 'phone', '行動電話', '手機', 'Phone'],
 }
 
@@ -55,55 +57,6 @@ function deriveClassName(fileName) {
   const timeChar = seg[1]
   const expanded = timeChar === '日' ? '日間' : timeChar === '夜' ? '夜間' : timeChar
   return expanded + seg.slice(2)
-}
-
-function parseZhongtaiSheet(workbook, fileName) {
-  const sheet = workbook.Sheets[workbook.SheetNames[0]]
-  const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' })
-
-  // Find header row: first row that contains "學員編號"
-  let headerIdx = -1
-  for (let i = 0; i < Math.min(rows.length, 10); i++) {
-    const row = rows[i]
-    if (row.some(cell => String(cell).replace(/\s|\n/g, '').includes('學員編號'))) {
-      headerIdx = i
-      break
-    }
-  }
-  if (headerIdx === -1) return { students: [], error: '找不到表頭列（含「學員編號」）' }
-
-  const headers = rows[headerIdx].map(c => String(c).replace(/\s|\n/g, ''))
-
-  const colIdx = {
-    student_id: headers.findIndex(h => h.includes('學員編號')),
-    name:       headers.findIndex(h => h.includes('姓名')),
-    gender:     headers.findIndex(h => h.includes('性別')),
-    group:      headers.findIndex(h => h.includes('組別') && !h.includes('組號')),
-  }
-
-  if (colIdx.student_id === -1 || colIdx.name === -1) {
-    return { students: [], error: '表頭缺少必要欄位（學員編號/姓名）' }
-  }
-
-  const students = []
-  for (let i = headerIdx + 1; i < rows.length; i++) {
-    const row = rows[i]
-    const id   = String(row[colIdx.student_id] ?? '').trim()
-    const name = String(row[colIdx.name] ?? '').trim()
-    if (!id || !name) continue
-    if (name.includes('範例') || name.includes('上傳前請刪除')) continue
-
-    const gender  = colIdx.gender !== -1 ? String(row[colIdx.gender] ?? '').trim() : ''
-    const groupRaw = colIdx.group !== -1  ? String(row[colIdx.group] ?? '').trim()  : ''
-    let group_name = null
-    if (groupRaw && groupRaw !== '0' && gender) {
-      group_name = `${gender}${groupRaw}組`
-    }
-
-    students.push({ student_id: id, name, group_name })
-  }
-
-  return { students, error: null }
 }
 
 // ── 匯出名單 ─────────────────────────────────────────────────
@@ -1008,7 +961,7 @@ export default function StudentsPage() {
 
       {/* 匯入格式說明 */}
       <p className="text-xs text-gray-400 bg-gray-50 rounded-lg px-3 py-2 mb-4">
-        支援 Excel（.xlsx / .xls）及 CSV。需包含欄位：<span className="font-medium text-gray-500">學員編號、姓名</span>；班級、組別、電話為選填。同學員多個班別請用多列。只是要更新少量學員的電話，可以只做一份含「學員編號、姓名、電話」三欄的小檔案，班級處理方式記得選「合併」。
+        支援 Excel（.xlsx / .xls）及 CSV。需包含欄位：<span className="font-medium text-gray-500">學員編號、姓名</span>；班級、組別、電話、法名為選填。同學員多個班別請用多列。只是要更新少量學員的電話，可以只做一份含「學員編號、姓名、電話」三欄的小檔案，班級處理方式記得選「合併」。
       </p>
 
       {/* 搜尋 + 顯示未在籍開關 */}

@@ -236,7 +236,11 @@ WITH checks(seq, migration_file, note, ok) AS (
    'signup_db_version 表、get_signup_db_version／set_signup_db_version 函式存在（後台資料庫版本提醒，2026-12-17）',
    to_regclass('public.signup_db_version') IS NOT NULL
    AND to_regprocedure('get_signup_db_version()') IS NOT NULL
-   AND to_regprocedure('set_signup_db_version(integer)') IS NOT NULL)
+   AND to_regprocedure('set_signup_db_version(integer)') IS NOT NULL),
+
+  (99, 'add_student_dharma_name.sql',
+   'students.dharma_name 欄位存在（學員法名，CTIS 匯出帶入，2027-01-02）',
+   EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='students' AND column_name='dharma_name'))
 )
 SELECT
   seq AS "順序",

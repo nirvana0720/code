@@ -1,6 +1,7 @@
 // 學員管理（軟刪除、匯入、名冊）
 // （由 src/lib/supabase.js 拆出；全站請照舊從 src/lib/supabase.js import）
 import { supabase, chunk } from './client'
+import { saveImportedDharmaNames } from './dharmaNames'
 import { SELF_ID_PREFIX } from '../../config/studentId'
 import { rocYearTaipei, nextSelfId } from '../studentIdHelpers'
 
@@ -84,6 +85,9 @@ export async function importStudents(rows, opts = {}) {
       if (phoneErr) return { success: false, imported: 0, error: phoneErr.message }
     }
   }
+
+  // 1c. 法名：只寫檔案裡有填的人；失敗（資料庫還沒執行第 99 項）不擋匯入
+  await saveImportedDharmaNames(rows)
 
   // 2. 若啟用「完整名單退場」，把不在本次名單的舊生標記為未在籍
   if (deactivateMissing) {
@@ -172,10 +176,12 @@ export async function importStudents(rows, opts = {}) {
  * @param {{ name: string, phone: string, classes: Array<{class_name, group_name}> }} data
  * @returns {{ success: boolean, error: string|null }}
  */
-export async function updateStudentFull(studentId, { name, phone, classes, ctis_student_id }) {
+export async function updateStudentFull(studentId, { name, phone, classes, ctis_student_id, dharma_name }) {
   const patch = { name, phone: phone || null }
   // CTIS 學編（只有 A 開頭學員會傳；沒傳就不動，空白存 null）
   if (ctis_student_id !== undefined) patch.ctis_student_id = String(ctis_student_id ?? '').trim() || null
+  // 法名（沒傳就不動，空白存 null）
+  if (dharma_name !== undefined) patch.dharma_name = String(dharma_name ?? '').trim() || null
   const { error: studentErr } = await supabase
     .from('students')
     .update(patch)
@@ -235,6 +241,9 @@ export async function refreshClassRoster(className, students) {
       .upsert(batch, { onConflict: 'student_id' })
     if (error) return { success: false, imported: 0, error: error.message }
   }
+
+  // 1b. 法名：只寫檔案裡有填的人；失敗（資料庫還沒執行第 99 項）不擋匯入
+  await saveImportedDharmaNames(unique)
 
   // 2. 刪除此班所有既有成員（只動這個班，不影響其他班）
   const { error: delErr } = await supabase

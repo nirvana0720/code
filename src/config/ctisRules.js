@@ -44,7 +44,7 @@ export const HEADER_RULES = {
   姓名:     { kind: 'student', source: 'name' },
   姓:       { kind: 'student', source: 'surname' },
   名:       { kind: 'student', source: 'given_name' },
-  法名:     { kind: 'blank' },
+  法名:     { kind: 'student', source: 'dharma_name' },
   身分別1:  { special: 'identity' },
   欲發心組別: { special: 'volunteer_group' },
   護持起日: { kind: 'calc', calc: 'serve_start_date' },

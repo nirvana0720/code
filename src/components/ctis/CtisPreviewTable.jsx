@@ -129,7 +129,7 @@ export default function CtisPreviewTable({ event, columns, timeSettings, include
       event, columns, timeSettings, includeRejected,
       registrations: data.registrations,
       fields: [...data.fields, ...data.sessionFields.filter(f => !keys.has(f.field_key))],
-      cars: data.cars, overrides: data.overrides, hostStudents: data.hostStudents,
+      cars: data.cars, overrides: data.overrides, hostStudents: data.hostStudents, dharmaNames: data.dharmaNames,
     })
     const { rows } = validateCtisRows(built.columns, built.exportable)
     let left = 0

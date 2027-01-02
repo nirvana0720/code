@@ -16,7 +16,7 @@ const STUDENT_SOURCES = [
   { value: 'surname',    label: '姓（系統從姓名拆）' },
   { value: 'given_name', label: '名（系統從姓名拆）' },
   { value: 'seq',        label: '序號（1、2、3…）' },
-  { value: 'dharma_name', label: '法名（系統沒有，會是空白）' },
+  { value: 'dharma_name', label: '法名（沒有的人留空）' },
 ]
 
 // 規格 3.1 calc 清單的白話名稱
@@ -25,8 +25,8 @@ export const CALC_OPTIONS = [
   { value: 'arrive_time',      label: '抵寺時間' },
   { value: 'leave_date',       label: '離寺日期' },
   { value: 'leave_time',       label: '離寺時間' },
-  { value: 'depart_date',      label: '出發日期（搭精舍車才有）' },
-  { value: 'depart_time',      label: '出發時間（搭精舍車才有）' },
+  { value: 'depart_date',      label: '出發日期' },
+  { value: 'depart_time',      label: '出發時間' },
   { value: 'serve_start_date', label: '護持開始日期（義工才有）' },
   { value: 'serve_start_time', label: '護持開始時間（義工才有）' },
   { value: 'serve_end_date',   label: '護持結束日期（義工才有）' },

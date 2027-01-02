@@ -138,7 +138,7 @@ test('建議分類：內建規則', () => {
   const m = h => cols[colIdx(h)].mapping
   assert.deepEqual(m('No'), { kind: 'student', source: 'seq' })
   assert.deepEqual(m('學員編號'), { kind: 'student', source: 'student_id' })
-  assert.deepEqual(m('法名'), { kind: 'blank' })
+  assert.deepEqual(m('法名'), { kind: 'student', source: 'dharma_name' })
   assert.deepEqual(m('身分別1'), { kind: 'field', fieldKey: 'identity', optionMap: { 學員: '信眾', 義工: '義工', 法師: '法師' } })
   assert.deepEqual(m('欲發心組別'), { kind: 'field', fieldKey: 'volunteer_group' })
   assert.deepEqual(m('抵寺時'), { kind: 'calc', calc: 'arrive_time' })

@@ -90,6 +90,8 @@ export {
   recordExportTime,
 } from './api/registrations'
 
+export { getDharmaNames } from './api/dharmaNames'
+
 export {
   setStudentActive,
   importStudents,

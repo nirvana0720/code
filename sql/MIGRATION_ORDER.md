@@ -239,6 +239,12 @@
 |------|------|------|
 | 98 | `add_db_version.sql` | 新表 `signup_db_version`（單列）、函式 `get_signup_db_version()`（只給登入後台的人讀）、`set_signup_db_version(int)`（只能在 SQL Editor 執行；只升不降、不能跳號）。**開頭會檢查第 90～97 項，缺任何一項就整份不生效**；第 50～89 項請先跑 `check_migration_version.sql` 確認。不動任何學員、報名、活動資料，可重複執行 |
 
+## 第二十三階段：學員法名（2027-01-02）
+
+| 順序 | 檔案 | 說明 |
+|------|------|------|
+| 99 | `add_student_dharma_name.sql` | `students` 加 `dharma_name TEXT`（可空）。匯入上課紀錄、學員主檔時存下，CTIS 批次報名與取消名單自動帶入。**不加進** anon 欄位白名單，未登入者讀不到（檔案會檢查，讀得到就整份停下來，請先補跑第 79 項）。要先執行過第 98 項。不動現有資料，可重複執行；還沒執行時只有法名是空白，其他功能照常 |
+
 ### 不需要執行的檔案（一次性測試／除錯用，已在正式環境清除）
 
 `debug_identity_values.sql`、`test_dormitory_chore_tabs.sql`、`test_dormitory_chore_tabs_cleanup.sql`、

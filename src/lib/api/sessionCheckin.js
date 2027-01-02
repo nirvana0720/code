@@ -1,6 +1,7 @@
 // 多場次報到、現場補報
 // （由 src/lib/supabase.js 拆出；全站請照舊從 src/lib/supabase.js import）
 import { supabase } from './client'
+import { fetchAllRows } from './fetchRows'
 
 // ─── Phase 5 Batch 5：多場次報到 ────────────────────────────
 
@@ -11,10 +12,12 @@ import { supabase } from './client'
  */
 export async function getSessionCheckinStats(eventId, sessionId) {
   // 1. 抓本活動所有 registrations 的 answers + source
-  const { data: regs, error: rErr } = await supabase
+  const { data: regs, error: rErr } = await fetchAllRows((from, to) => supabase
     .from('registrations')
     .select('registration_id, answers, source')
     .eq('event_id', eventId)
+    .order('registration_id', { ascending: true })
+    .range(from, to))
   if (rErr) return { total: 0, checkedIn: 0, walkinCount: 0, error: rErr.message }
 
   const regsInSession = (regs || []).filter(r =>
@@ -25,10 +28,12 @@ export async function getSessionCheckinStats(eventId, sessionId) {
   const walkinCount = regsInSession.filter(r => r.source === 'walkin').length
 
   // 2. 抓 registration_session_checkins
-  const { data: chk, error: cErr } = await supabase
+  const { data: chk, error: cErr } = await fetchAllRows((from, to) => supabase
     .from('registration_session_checkins')
     .select('reg_id')
     .eq('session_id', sessionId)
+    .order('reg_id', { ascending: true })
+    .range(from, to))
   if (cErr) return { total, checkedIn: 0, walkinCount, error: cErr.message }
 
   const checkedIds = new Set((chk || []).map(c => c.reg_id))
@@ -149,10 +154,13 @@ export async function getEventSessionCheckins(eventId) {
   const sids = (ss || []).map(s => s.session_id)
   if (sids.length === 0) return { checkins: [], error: null }
 
-  const { data, error } = await supabase
+  const { data, error } = await fetchAllRows((from, to) => supabase
     .from('registration_session_checkins')
     .select('reg_id, session_id, checked_in_at')
     .in('session_id', sids)
+    .order('reg_id', { ascending: true })
+    .order('session_id', { ascending: true })
+    .range(from, to))
   if (error) return { checkins: [], error: error.message }
   return { checkins: data || [], error: null }
 }

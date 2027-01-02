@@ -7,6 +7,7 @@ import AdminLayout from '../../components/AdminLayout'
 import DashboardView from '../../components/dashboard/DashboardView'
 import ShareLinkPanel from '../../components/dashboard/ShareLinkPanel'
 import { getAllEvents, getAdminDashboard } from '../../lib/supabase'
+import { readPageCache, writePageCache } from '../../lib/pageCache'
 import { exportDashboardStats } from '../../lib/dashboard/exportStats'
 import { buildEventMenu, needsShowOlder, defaultEventId } from '../../lib/dashboard/eventMenu'
 
@@ -46,8 +47,9 @@ export default function DashboardPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const eventId = searchParams.get('event') || ''
 
-  const [events, setEvents] = useState([])
-  const [eventsLoading, setEventsLoading] = useState(true)
+  // 剛才看過就先顯示，背景再更新（見 pageCache.js）；看板上的「資料時間」是那份資料實際讀到的時間
+  const [events, setEvents] = useState(() => dashboardEvents(readPageCache('events')))
+  const [eventsLoading, setEventsLoading] = useState(() => !readPageCache('events'))
   const [eventsError, setEventsError] = useState(false)
 
   const [data, setData] = useState(null)
@@ -59,11 +61,13 @@ export default function DashboardPage() {
   const [showOlder, setShowOlder] = useState(false)
 
   const loadEvents = useCallback(async () => {
-    setEventsLoading(true)
+    const cached = !!readPageCache('events')
+    setEventsLoading(!cached)
     setEventsError(false)
     const { events: list, error: err } = await getAllEvents({ excludeCanary: true })
     setEventsLoading(false)
-    if (err) { setEventsError(true); return }
+    if (err) { if (!cached) setEventsError(true); return }
+    writePageCache('events', list)
     setEvents(dashboardEvents(list))
   }, [])
 
@@ -90,11 +94,18 @@ export default function DashboardPage() {
     if (my !== reqId.current) return
     setLoading(false)
     if (err || !d) { setError(true); return }
+    const at = new Date()
     setData(d)
-    setFetchedAt(new Date())
+    setFetchedAt(at)
+    writePageCache(`dashboard:${eventId}`, { data: d, at })
   }, [eventId])
 
-  useEffect(() => { setData(null); loadData() }, [loadData])
+  useEffect(() => {
+    const hit = readPageCache(`dashboard:${eventId}`)
+    setData(hit?.data ?? null)
+    setFetchedAt(hit?.at ?? null)
+    loadData()
+  }, [loadData, eventId])
 
   const selected = useMemo(() => events.find(e => e.event_id === eventId) || null, [events, eventId])
   // 依民國年分組的選單（「今年」每次畫面更新時用台灣時區的今天重算，跨年自動換）

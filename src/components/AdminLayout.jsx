@@ -14,7 +14,10 @@ const ALL_NAV_ITEMS = [
   { to: '/admin/monks',         label: '法師管理', adminOnly: true  },
 ]
 
-export default function AdminLayout({ children }) {
+/**
+ * @param {''|'busy'|'error'} refreshing 畫面先顯示剛才看過的內容時用：busy＝背景更新中；error＝更新失敗，還是舊內容
+ */
+export default function AdminLayout({ children, refreshing = '' }) {
   const navigate = useNavigate()
   const { isAdmin } = useAuth()
 
@@ -80,6 +83,14 @@ export default function AdminLayout({ children }) {
       {/* 主內容 */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
         <DbVersionBanner />
+        {refreshing === 'busy' && (
+          <div role="status" className="fixed top-24 right-4 z-40 rounded-full border border-gray-200 bg-white/95 px-3 py-1 text-sm text-gray-600 shadow">正在更新…</div>
+        )}
+        {refreshing === 'error' && (
+          <div role="alert" className="mb-4 rounded-lg border border-yellow-300 bg-yellow-50 px-4 py-3 text-base text-yellow-900">
+            ⚠️ 更新失敗，目前顯示的是剛才的內容，可能不是最新的。請確認網路後重新整理網頁。
+          </div>
+        )}
         {children}
       </main>
 

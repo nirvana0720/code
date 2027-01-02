@@ -1,6 +1,7 @@
 // 排車系統（大車／小車／其他日期／override）
 // （由 src/lib/supabase.js 拆出；全站請照舊從 src/lib/supabase.js import）
 import { supabase } from './client'
+import { fetchAllRows, fetchByIds, idBatches } from './fetchRows'
 import { viceLeadersToNote } from '../viceLeaders'
 
 // ─── 排車系統（後台）────────────────────────────────────────
@@ -9,7 +10,7 @@ import { viceLeadersToNote } from '../viceLeaders'
  * 取得活動所有報名紀錄（含學員班別，排除訪客），供排車用
  */
 export async function getEventRegistrationsDetail(eventId) {
-  const { data, error } = await supabase
+  const { data, error } = await fetchAllRows((from, to) => supabase
     .from('registrations')
     .select(`
       registration_id,
@@ -27,6 +28,8 @@ export async function getEventRegistrationsDetail(eventId) {
     `)
     .eq('event_id', eventId)
     .order('registered_at', { ascending: true })
+    .order('registration_id', { ascending: true })
+    .range(from, to))
 
   if (error) return { registrations: [], error: error.message }
   return { registrations: data || [], error: null }
@@ -297,10 +300,10 @@ export async function deleteOtherDateCarMember(carId, registrationId) {
  */
 export async function getCarSmallOverrides(registrationIds) {
   if (!registrationIds || registrationIds.length === 0) return { overrides: [], error: null }
-  const { data, error } = await supabase
+  const { data, error } = await fetchByIds(registrationIds, batch => supabase
     .from('car_small_overrides')
     .select('registration_id, direction, service_date, target_driver_reg_id')
-    .in('registration_id', registrationIds)
+    .in('registration_id', batch))
 
   if (error) return { overrides: [], error: error.message }
   return { overrides: data || [], error: null }
@@ -312,8 +315,8 @@ export async function getCarSmallOverrides(registrationIds) {
  * @param {Array<{registration_id:string, direction:string, service_date:string|null, target_driver_reg_id:string}>} rows 目前生效的移動紀錄
  */
 export async function replaceCarSmallOverridesForEvent(registrationIds, rows) {
-  if (registrationIds && registrationIds.length > 0) {
-    const { error: delErr } = await supabase.from('car_small_overrides').delete().in('registration_id', registrationIds)
+  for (const batch of idBatches(registrationIds)) {
+    const { error: delErr } = await supabase.from('car_small_overrides').delete().in('registration_id', batch)
     if (delErr) return { success: false, error: delErr.message }
   }
   if (rows && rows.length > 0) {
@@ -329,10 +332,10 @@ export async function replaceCarSmallOverridesForEvent(registrationIds, rows) {
  */
 export async function getRegistrationBucketOverrides(registrationIds) {
   if (!registrationIds || registrationIds.length === 0) return { overrides: [], error: null }
-  const { data, error } = await supabase
+  const { data, error } = await fetchByIds(registrationIds, batch => supabase
     .from('registration_bucket_overrides')
     .select('registration_id, direction, target_bucket, source_stay_start, source_stay_end, source_transport')
-    .in('registration_id', registrationIds)
+    .in('registration_id', batch))
 
   if (error) return { overrides: [], error: error.message }
   return { overrides: data || [], error: null }

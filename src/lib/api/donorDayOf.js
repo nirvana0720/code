@@ -1,6 +1,7 @@
 // 功德主當天資訊管理
 // （由 src/lib/supabase.js 拆出；全站請照舊從 src/lib/supabase.js import）
 import { supabase } from './client'
+import { fetchAllRows, fetchByIds } from './fetchRows'
 
 // ─── 功德主當天資訊管理（event_donors day-of：車次／合影波次／午齋桌次）───
 // 設計重點：分成多步查詢（避免 PostgREST nested filter 在部分 RLS 情境下踩坑，
@@ -14,11 +15,13 @@ const DONOR_DAYOF_COLS = 'donor_id, event_id, student_id, name, answers, lunch_t
  *   - carName：本場活動排到的車次（查不到則為 null，不視為錯誤；同一人在多台車則以頓號連接）
  */
 export async function listEventDonorsForDayOf(eventId) {
-  const { data: donors, error } = await supabase
+  const { data: donors, error } = await fetchAllRows((from, to) => supabase
     .from('event_donors')
     .select(DONOR_DAYOF_COLS)
     .eq('event_id', eventId)
     .order('created_at', { ascending: true })
+    .order('donor_id', { ascending: true })
+    .range(from, to))
   if (error) return { donors: [], error: error.message }
 
   const studentIds = [...new Set((donors || []).map(d => d.student_id).filter(Boolean))]
@@ -27,8 +30,8 @@ export async function listEventDonorsForDayOf(eventId) {
   }
 
   const [{ data: students }, { data: regs }] = await Promise.all([
-    supabase.from('students').select('student_id, line_user_id').in('student_id', studentIds),
-    supabase.from('registrations').select('registration_id, student_id').eq('event_id', eventId).in('student_id', studentIds),
+    fetchByIds(studentIds, batch => supabase.from('students').select('student_id, line_user_id').in('student_id', batch)),
+    fetchByIds(studentIds, batch => supabase.from('registrations').select('registration_id, student_id').eq('event_id', eventId).in('student_id', batch)),
   ])
 
   const lineByStudent = new Map((students || []).map(s => [s.student_id, !!s.line_user_id]))
@@ -37,10 +40,10 @@ export async function listEventDonorsForDayOf(eventId) {
 
   let carNameByReg = new Map()
   if (regIds.length > 0) {
-    const { data: members } = await supabase
+    const { data: members } = await fetchByIds(regIds, batch => supabase
       .from('car_members')
       .select('registration_id, car_id')
-      .in('registration_id', regIds)
+      .in('registration_id', batch))
     const carIds = [...new Set((members || []).map(m => m.car_id))]
 
     let carNameById = new Map()

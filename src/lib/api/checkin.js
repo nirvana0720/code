@@ -1,14 +1,16 @@
 // 後台報名查詢、現場報到
 // （由 src/lib/supabase.js 拆出；全站請照舊從 src/lib/supabase.js import）
 import { supabase } from './client'
+import { fetchAllRows, sortByTimeDesc } from './fetchRows'
 
 // ─── 報名查詢（後台）────────────────────────────────────────
 
 /**
  * 取得某活動的所有報名紀錄（含學員姓名）
+ * 分批時依 registration_id 排（不會變動，讀到一半有人改報名也不會漏），讀完再依最後異動時間排
  */
 export async function getRegistrationsWithStudents(eventId) {
-  const { data, error } = await supabase
+  const { data, error } = await fetchAllRows((from, to) => supabase
     .from('registrations')
     .select(`
       registration_id,
@@ -26,10 +28,11 @@ export async function getRegistrationsWithStudents(eventId) {
       students!student_id ( name, student_classes ( class_name, group_name ) )
     `)
     .eq('event_id', eventId)
-    .order('updated_at', { ascending: false })
+    .order('registration_id', { ascending: true })
+    .range(from, to))
 
   if (error) return { registrations: [], error: error.message }
-  return { registrations: data || [], error: null }
+  return { registrations: sortByTimeDesc(data, 'updated_at'), error: null }
 }
 
 // ─── 現場報到（後台）────────────────────────────────────────
@@ -169,10 +172,12 @@ export async function uncheckInOtherTransport(registrationId, direction) {
  * 取得活動的報到統計（已報到人數 / 總報名人數）
  */
 export async function getCheckinStats(eventId) {
-  const { data, error } = await supabase
+  const { data, error } = await fetchAllRows((from, to) => supabase
     .from('registrations')
     .select('registration_id, checked_in_at, source')
     .eq('event_id', eventId)
+    .order('registration_id', { ascending: true })
+    .range(from, to))
 
   if (error) return { total: 0, checkedIn: 0, walkinCount: 0, error: error.message }
   const total = data?.length ?? 0

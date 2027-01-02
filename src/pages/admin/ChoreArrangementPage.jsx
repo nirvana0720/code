@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AdminLayout from '../../components/AdminLayout'
 import { getAllEvents } from '../../lib/supabase'
+import { readPageCache, writePageCache } from '../../lib/pageCache'
 
 const STATUS_LABEL = { draft: '草稿', active: '進行中', closed: '已結束' }
 const STATUS_COLOR = {
@@ -16,20 +17,28 @@ function formatDate(d) {
   return `${dt.getFullYear()}/${String(dt.getMonth() + 1).padStart(2, '0')}/${String(dt.getDate()).padStart(2, '0')}`
 }
 
+// 這一頁要列出的活動
+const listed = events => (events || []).filter(ev => ev.is_chore_event && ev.status === 'active' && !ev.archived_at)
+
 export default function ChoreArrangementPage() {
   const navigate = useNavigate()
-  const [events, setEvents] = useState([])
-  const [loading, setLoading] = useState(true)
+  // 剛才看過就先顯示，背景再更新（見 pageCache.js）
+  const [events, setEvents] = useState(() => listed(readPageCache('events')))
+  const [loading, setLoading] = useState(() => !readPageCache('events'))
+  const [refreshing, setRefreshing] = useState(() => (readPageCache('events') ? 'busy' : ''))
 
   useEffect(() => {
-    getAllEvents({ excludeCanary: true }).then(({ events }) => {
-      setEvents((events || []).filter(ev => ev.is_chore_event && ev.status === 'active' && !ev.archived_at))
+    getAllEvents({ excludeCanary: true }).then(({ events, error }) => {
+      if (error && readPageCache('events')) { setRefreshing('error'); return }
+      if (!error) writePageCache('events', events)
+      setEvents(listed(events))
       setLoading(false)
+      setRefreshing('')
     })
   }, [])
 
   return (
-    <AdminLayout>
+    <AdminLayout refreshing={refreshing}>
       <div className="space-y-5">
         <div>
           <h1 className="text-xl font-bold text-gray-800">排坡系統</h1>

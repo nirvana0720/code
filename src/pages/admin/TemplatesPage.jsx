@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { readPageCache, writePageCache } from '../../lib/pageCache'
 import AdminLayout from '../../components/AdminLayout'
 import FieldRow from '../../components/FieldRow'
 import { useFieldListEditor } from '../../components/fields/useFieldListEditor'
@@ -103,19 +104,24 @@ function TemplateEditor({ template, onSaved, onCancelled, isNew }) {
 
 // ── 主頁面 ─────────────────────────────────────────────────
 export default function TemplatesPage() {
-  const [templates, setTemplates] = useState([])
-  const [loading, setLoading] = useState(true)
+  // 剛才看過就先顯示，背景再更新（見 pageCache.js）
+  const [templates, setTemplates] = useState(() => readPageCache('templates') || [])
+  const [loading, setLoading] = useState(() => !readPageCache('templates'))
+  const [refreshing, setRefreshing] = useState(() => (readPageCache('templates') ? 'busy' : ''))
   const [editingId, setEditingId] = useState(null) // template_id | 'new' | null
   const [deletingId, setDeletingId] = useState(null)
 
-  async function load() {
-    setLoading(true)
-    const { templates: t } = await getTemplates()
+  async function load({ background = false } = {}) {
+    if (!background) setLoading(true)
+    const { templates: t, error } = await getTemplates()
+    if (background && error) { setRefreshing('error'); return }
+    if (!error) writePageCache('templates', t)
     setTemplates(t)
     setLoading(false)
+    setRefreshing('')
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { load({ background: !!readPageCache('templates') }) }, [])
 
   async function handleDelete(templateId) {
     if (!window.confirm('確定要刪除這個模板嗎？此操作無法還原。')) return
@@ -136,8 +142,8 @@ export default function TemplatesPage() {
   }
 
   return (
-    <AdminLayout>
-      <div className="max-w-4xl mx-auto space-y-6">
+    <AdminLayout refreshing={refreshing}>
+      <div className="max-w-4xl mx-auto space-y-6" inert={refreshing ? '' : undefined}>
         {/* 頁首 */}
         <div className="flex items-center justify-between">
           <h1 className="text-xl font-bold text-gray-800">模板管理</h1>

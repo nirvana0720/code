@@ -1,5 +1,6 @@
 // 福慧出坡：排坡查詢與自動排坡邏輯
 import { supabase } from './supabase'
+import { fetchAllRows, fetchByIds, idBatches } from './api/fetchRows'
 
 export function deriveGenderFromClasses(classes) {
   for (const c of (classes || [])) {
@@ -42,10 +43,10 @@ export async function getUpCarMembersWithGender(eventId) {
     return { cars: cars.map(c => ({ car_id: c.car_id, car_name: c.car_name, members: [] })), error: null }
   }
 
-  const { data: regs, error: regErr } = await supabase
+  const { data: regs, error: regErr } = await fetchByIds(allRegIds, batch => supabase
     .from('registrations')
     .select('registration_id, student_id, answers, registered_at, students!student_id ( name, phone, student_classes ( group_name ) )')
-    .in('registration_id', allRegIds)
+    .in('registration_id', batch))
   if (regErr) return { cars: [], error: regErr.message }
 
   const regMap = Object.fromEntries((regs || []).map(r => [r.registration_id, r]))
@@ -77,11 +78,13 @@ export async function getUpCarMembersWithGender(eventId) {
  * 避免自動排坡邏輯被打亂——這批人固定要手動指派。
  */
 export async function getEventMembersWithGender(eventId) {
-  const { data: regs, error: regErr } = await supabase
+  const { data: regs, error: regErr } = await fetchAllRows((from, to) => supabase
     .from('registrations')
     .select('registration_id, student_id, answers, registered_at, students!student_id ( name, phone, student_classes ( group_name ) )')
     .eq('event_id', eventId)
     .order('registered_at', { ascending: true })
+    .order('registration_id', { ascending: true })
+    .range(from, to))
   if (regErr) return { members: [], error: regErr.message }
 
   const { data: cars, error: carErr } = await supabase
@@ -120,19 +123,21 @@ export async function getChoreMembersByEventSession(eventId, session) {
   const choreIds = chores.map(c => c.chore_id)
   if (choreIds.length === 0) return { members: [], error: null }
 
-  const { data: cms, error: cmErr } = await supabase
+  const { data: cms, error: cmErr } = await fetchAllRows((from, to) => supabase
     .from('chore_members')
     .select('id, chore_id, registration_id')
     .in('chore_id', choreIds)
+    .order('id', { ascending: true })
+    .range(from, to))
   if (cmErr) return { members: [], error: cmErr.message }
   if (!cms || cms.length === 0) return { members: [], error: null }
 
   const regIds = [...new Set(cms.map(m => m.registration_id))]
 
-  const { data: regs, error: regErr } = await supabase
+  const { data: regs, error: regErr } = await fetchByIds(regIds, batch => supabase
     .from('registrations')
     .select('registration_id, student_id, answers, students!student_id ( name, phone, student_classes ( group_name ) )')
-    .in('registration_id', regIds)
+    .in('registration_id', batch))
   if (regErr) return { members: [], error: regErr.message }
   const regMap = Object.fromEntries((regs || []).map(r => [r.registration_id, r]))
 
@@ -146,11 +151,11 @@ export async function getChoreMembersByEventSession(eventId, session) {
   const carIds = Object.keys(carIdToName)
   let carNameMap = {}
   if (carIds.length > 0) {
-    const { data: carMembers } = await supabase
+    const { data: carMembers } = await fetchByIds(regIds, batch => supabase
       .from('car_members')
       .select('registration_id, car_id')
       .in('car_id', carIds)
-      .in('registration_id', regIds)
+      .in('registration_id', batch))
     for (const cm of (carMembers || [])) carNameMap[cm.registration_id] = carIdToName[cm.car_id]
   }
 
@@ -287,12 +292,14 @@ export async function batchAssignMembers(choreId, registrationIds) {
   if (scErr) return { success: false, rows: [], error: scErr }
   const sessionChoreIds = sessionChores.map(c => c.chore_id)
 
-  const { error: delErr } = await supabase
-    .from('chore_members')
-    .delete()
-    .in('chore_id', sessionChoreIds)
-    .in('registration_id', registrationIds)
-  if (delErr) return { success: false, rows: [], error: delErr.message }
+  for (const batch of idBatches(registrationIds)) {
+    const { error: delErr } = await supabase
+      .from('chore_members')
+      .delete()
+      .in('chore_id', sessionChoreIds)
+      .in('registration_id', batch)
+    if (delErr) return { success: false, rows: [], error: delErr.message }
+  }
 
   const { data: rows, error: insErr } = await supabase
     .from('chore_members')

@@ -1,24 +1,30 @@
 import { useState, useEffect } from 'react'
 import AdminLayout from '../../components/AdminLayout'
 import { getMonks, createMonk, updateMonk, deleteMonk } from '../../lib/supabase'
+import { readPageCache, writePageCache } from '../../lib/pageCache'
 
 const EMPTY_FORM = { name: '', notes: '' }
 
 export default function MonksPage() {
-  const [monks,   setMonks]   = useState([])
-  const [loading, setLoading] = useState(true)
+  // 剛才看過就先顯示，背景再更新（見 pageCache.js）
+  const [monks,   setMonks]   = useState(() => readPageCache('monks') || [])
+  const [loading, setLoading] = useState(() => !readPageCache('monks'))
+  const [refreshing, setRefreshing] = useState(() => (readPageCache('monks') ? 'busy' : ''))
   const [modal,   setModal]   = useState(null)   // null | { mode: 'add' | 'edit', monk?: {} }
   const [form,    setForm]    = useState(EMPTY_FORM)
   const [saving,  setSaving]  = useState(false)
   const [msg,     setMsg]     = useState('')
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { load({ background: !!readPageCache('monks') }) }, [])
 
-  async function load() {
-    setLoading(true)
-    const { monks: data } = await getMonks(true)   // 含停用的
+  async function load({ background = false } = {}) {
+    if (!background) setLoading(true)
+    const { monks: data, error } = await getMonks(true)   // 含停用的
+    if (background && error) { setRefreshing('error'); return }
+    if (!error) writePageCache('monks', data)
     setMonks(data)
     setLoading(false)
+    setRefreshing('')
   }
 
   function openAdd() {
@@ -74,8 +80,8 @@ export default function MonksPage() {
   const inactiveMonks = monks.filter(m => !m.active)
 
   return (
-    <AdminLayout>
-      <div className="space-y-6">
+    <AdminLayout refreshing={refreshing}>
+      <div className="space-y-6" inert={refreshing ? '' : undefined}>
 
         {/* 頁首 */}
         <div className="flex items-center justify-between">

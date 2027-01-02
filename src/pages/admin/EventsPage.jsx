@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import AdminLayout from '../../components/AdminLayout'
 import { supabase, getAllEvents, createEvent, getMyEvents, saveEventFields, saveEventSessionFields, getRecurringTemplates, createRecurringTemplate, updateRecurringTemplate, deleteRecurringTemplate, createEventFromTemplate, getExistingTemplateDates, getVolunteers, syncAttendDatesField, syncTimeSlotFields } from '../../lib/supabase'
+import { readPageCache, writePageCache } from '../../lib/pageCache'
+import { fetchAllRows } from '../../lib/api/fetchRows'
 import { DEFAULT_TEMPLATES } from '../../lib/defaultEventTemplates'
 import FieldRow from '../../components/FieldRow'
 import { useFieldListEditor } from '../../components/fields/useFieldListEditor'
@@ -25,6 +27,7 @@ export default function EventsPage() {
   const [events, setEvents] = useState([])
   const [archivedEvents, setArchivedEvents] = useState([]) // 已封存活動（只在「已封存」分頁顯示）
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState('') // 先顯示剛才的清單、背景更新中（見 pageCache.js）
   const [showForm, setShowForm] = useState(false)
   const [donorFlagNote, setDonorFlagNote] = useState('') // 切換活動類型時自動取消勾選的提醒
   const [form, setForm] = useState({ name: '', date_start: '', date_end: '', location: '', location_tag: '', status: 'active', event_type: 'mountain', is_dharma: false, has_donor_notify: false, multi_session: false, multi_day_transport: false, multi_slot_transport: false, show_on_activities: true })
@@ -78,14 +81,37 @@ export default function EventsPage() {
   const [generatePreview, setGeneratePreview] = useState([]) // [{date, exists}]
   const [generating, setGenerating] = useState(false)
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { loadFirst() }, [])
 
-  async function load() {
-    setLoading(true)
+  function showEvents(list) {
+    setEvents((list || []).filter(e => !isArchived(e)))
+    setArchivedEvents((list || []).filter(isArchived))
+  }
+
+  // 打開頁面：剛才看過就先顯示，再讀最新的
+  function loadFirst() {
+    const cached = isAdmin ? readPageCache('events') : null
+    if (!cached) return load()
+    showEvents(cached)
+    setRecurringTemplates(readPageCache('recurringTemplates') || [])
+    setVolunteers(readPageCache('volunteers') || [])
+    setLoading(false)
+    setRefreshing('busy')
+    return load({ background: true })
+  }
+
+  async function load({ background = false } = {}) {
+    if (!background) setLoading(true)
     if (isAdmin) {
-      const [{ events }, { templates }, { volunteers: vols }] = await Promise.all([getAllEvents({ excludeCanary: true }), getRecurringTemplates(), getVolunteers()])
-      setEvents((events || []).filter(e => !isArchived(e)))
-      setArchivedEvents((events || []).filter(isArchived))
+      const [{ events, error: evErr }, { templates, error: tmplErr }, { volunteers: vols, error: volErr }] = await Promise.all([getAllEvents({ excludeCanary: true }), getRecurringTemplates(), getVolunteers()])
+      const failed = evErr || tmplErr || volErr
+      if (background && failed) { setRefreshing('error'); return }
+      if (!failed) {
+        writePageCache('events', events)
+        writePageCache('recurringTemplates', templates)
+        writePageCache('volunteers', vols)
+      }
+      showEvents(events)
       setRecurringTemplates(templates || [])
       setVolunteers(vols || [])
     } else {
@@ -94,6 +120,7 @@ export default function EventsPage() {
       setEvents((events || []).filter(e => !isArchived(e))) // 已封存的活動不給義工看
     }
     setLoading(false)
+    setRefreshing('')
   }
 
   async function handleDeleteRecurring() {
@@ -102,8 +129,8 @@ export default function EventsPage() {
     setDeletingRecurring(true)
     const ids = [...selectedRecurring]
     // 2026-12-07：有報名紀錄的定期活動不刪（與 deleteEvent 防呆一致），只刪 0 筆報名的
-    const { data: regRows, error: regErr } = await supabase
-      .from('registrations').select('event_id').in('event_id', ids)
+    const { data: regRows, error: regErr } = await fetchAllRows((from, to) => supabase
+      .from('registrations').select('event_id').in('event_id', ids).order('registration_id', { ascending: true }).range(from, to))
     if (regErr) { setDeletingRecurring(false); alert('無法確認報名紀錄，已取消刪除，請稍後再試。'); console.warn('[handleDeleteRecurring]', regErr.message); return }
     const hasRegs = new Set((regRows || []).map(r => r.event_id))
     const deletable = ids.filter(id => !hasRegs.has(id))
@@ -299,11 +326,11 @@ export default function EventsPage() {
       .select('*')
       .in('event_id', selectedIds)
 
-    const { data: allFields } = await supabase
+    const { data: allFields } = await fetchAllRows((from, to) => supabase
       .from('event_fields')
       .select('*')
       .in('event_id', selectedIds)
-      .order('sort_order')
+      .order('sort_order').order('field_id').range(from, to))
 
     const { data: allSessionFields } = await supabase
       .from('event_session_fields')
@@ -470,7 +497,7 @@ export default function EventsPage() {
   }
 
   return (
-    <AdminLayout>
+    <AdminLayout refreshing={refreshing}>
       <div className="flex items-center justify-between mb-6">
         <h2 className="text-xl font-bold text-gray-800">活動管理</h2>
         {isAdmin && (
@@ -736,7 +763,7 @@ export default function EventsPage() {
           const allSelected = recurringEvents.length > 0 && recurringEvents.every(e => selectedRecurring.has(e.event_id))
           const DOW = ['日','一','二','三','四','五','六']
           return (
-            <div className="space-y-6">
+            <div className="space-y-6" inert={refreshing ? '' : undefined}>
               {/* ── 範本管理 ── */}
               <div className="bg-teal-50 border border-teal-200 rounded-xl px-5 py-4">
                 <div className="flex items-center justify-between mb-3">

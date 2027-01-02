@@ -2,6 +2,7 @@
 // （全站請照舊從 src/lib/supabase.js import）
 // 錯誤訊息一律白話，資料庫原始錯誤只印在 console，不整段顯示給使用者。
 import { supabase, chunk } from './client'
+import { fetchAllRows } from './fetchRows'
 import { setApprovalStatus } from '../approvalApi'
 import { normalizeHeader } from '../ctis/ctisHeader'
 import { withDefaultTimeSettings } from '../ctis/ctisTimes'
@@ -89,10 +90,13 @@ export async function saveTravelDefault(minutes) {
 
 /** 讀本活動所有報名的手改格子 */
 export async function getCtisOverrides(eventId) {
-  const { data, error } = await supabase
+  const { data, error } = await fetchAllRows((from, to) => supabase
     .from('ctis_cell_overrides')
     .select('registration_id, norm_header, value, updated_at, registrations!inner(event_id)')
     .eq('registrations.event_id', eventId)
+    .order('registration_id', { ascending: true })
+    .order('norm_header', { ascending: true })
+    .range(from, to))
   if (error) return { overrides: [], error: friendly(error, '讀取手改內容失敗。') }
   return {
     overrides: (data || []).map(({ registrations: _r, ...o }) => o),
@@ -125,11 +129,11 @@ export async function clearCtisOverride(registrationId, normHeader) {
  */
 export async function getCtisExportData(eventId) {
   const [regRes, fieldRes, sessFieldRes, carRes, ovRes] = await Promise.all([
-    supabase.from('registrations').select(`
+    fetchAllRows((from, to) => supabase.from('registrations').select(`
         registration_id, student_id, host_student_id, answers, is_driver, registered_at, updated_at,
         pre_depart_override, late_return_override, dormitory_room, approval_status,
         students!student_id ( name, phone, ctis_student_id, student_classes(class_name, group_name) )
-      `).eq('event_id', eventId).order('registered_at', { ascending: true }),
+      `).eq('event_id', eventId).order('registered_at', { ascending: true }).order('registration_id', { ascending: true }).range(from, to)),
     supabase.from('event_fields').select('*').eq('event_id', eventId).order('sort_order', { ascending: true }),
     supabase.from('event_session_fields').select('*').eq('event_id', eventId).order('sort_order', { ascending: true }),
     supabase.from('car_assignments')
@@ -175,9 +179,10 @@ export async function getCtisExportData(eventId) {
 /** 匯出取消名單需要的資料：本活動的取消紀錄、目前的報名（排除已重新報名的人）、取消者與代報者的學員資料 */
 export async function getCtisCancelData(eventId) {
   const [chgRes, expRes] = await Promise.all([
-    supabase.from('registration_changes')
+    fetchAllRows((from, to) => supabase.from('registration_changes')
       .select('registration_id, student_id, host_student_id, student_name, change_type, old_answers, changed_at')
-      .eq('event_id', eventId).eq('change_type', 'cancelled').order('changed_at', { ascending: false }),
+      .eq('event_id', eventId).eq('change_type', 'cancelled').order('changed_at', { ascending: false })
+      .order('id', { ascending: true }).range(from, to)),
     getCtisExportData(eventId),
   ])
   if (chgRes.error) return { data: null, error: friendly(chgRes.error, '讀取取消紀錄失敗，請關閉視窗再試一次。') }

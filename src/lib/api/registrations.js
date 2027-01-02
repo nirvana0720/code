@@ -1,6 +1,7 @@
 // 訪客報名、刪除／取消報名、異動追蹤
 // （由 src/lib/supabase.js 拆出；全站請照舊從 src/lib/supabase.js import）
 import { supabase } from './client'
+import { fetchAllRows } from './fetchRows'
 
 // ─── 訪客報名（後台）────────────────────────────────────────
 
@@ -87,11 +88,13 @@ export async function logRegistrationChange({
  * 取得活動的所有異動紀錄（後台用）
  */
 export async function getEventChanges(eventId) {
-  const { data, error } = await supabase
+  const { data, error } = await fetchAllRows((from, to) => supabase
     .from('registration_changes')
     .select('*')
     .eq('event_id', eventId)
     .order('changed_at', { ascending: false })
+    .order('id', { ascending: true })
+    .range(from, to))
   if (error) return { changes: [], error: error.message }
   return { changes: data || [], error: null }
 }

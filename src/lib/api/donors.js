@@ -1,6 +1,7 @@
 // 功德主動態欄位、功德主管理
 // （由 src/lib/supabase.js 拆出；全站請照舊從 src/lib/supabase.js import）
 import { supabase } from './client'
+import { fetchAllRows, idBatches } from './fetchRows'
 
 // ─── 功德主動態欄位（event_donor_fields）───────────────────
 
@@ -54,11 +55,13 @@ export async function saveEventDonorFields(eventId, fields) {
 const DONOR_COLS = 'donor_id, event_id, student_id, name, answers, created_at, updated_at'
 
 export async function listEventDonors(eventId) {
-  const { data, error } = await supabase
+  const { data, error } = await fetchAllRows((from, to) => supabase
     .from('event_donors')
     .select(DONOR_COLS)
     .eq('event_id', eventId)
     .order('created_at', { ascending: true })
+    .order('donor_id', { ascending: true })
+    .range(from, to))
 
   if (error) return { donors: [], error: error.message }
   return { donors: data || [], error: null }
@@ -254,10 +257,12 @@ export async function bulkUpsertEventDonors(eventId, rows) {
  *   hasDayOf = 已有午齋桌次／桌長等當天資料（刪除會一併消失，預覽時要特別標示）
  */
 export async function findStaleEventDonors(eventId, rows) {
-  const { data, error } = await supabase
+  const { data, error } = await fetchAllRows((from, to) => supabase
     .from('event_donors')
     .select('donor_id, student_id, name, lunch_table, is_table_leader')
     .eq('event_id', eventId)
+    .order('donor_id', { ascending: true })
+    .range(from, to))
   if (error) return { stale: [], error: error.message }
 
   const keepStudents = new Set()
@@ -283,13 +288,17 @@ export async function findStaleEventDonors(eventId, rows) {
 /** 依 donor_id 批次刪除功德主（覆蓋匯入的第二步，必須在匯入成功之後才呼叫） */
 export async function deleteEventDonorsByIds(eventId, donorIds) {
   if (!donorIds || donorIds.length === 0) return { deleted: 0, error: null }
-  const { error } = await supabase
-    .from('event_donors')
-    .delete()
-    .eq('event_id', eventId)
-    .in('donor_id', donorIds)
-  if (error) return { deleted: 0, error: error.message }
-  return { deleted: donorIds.length, error: null }
+  let deleted = 0
+  for (const batch of idBatches(donorIds)) {
+    const { error } = await supabase
+      .from('event_donors')
+      .delete()
+      .eq('event_id', eventId)
+      .in('donor_id', batch)
+    if (error) return { deleted, error: error.message }
+    deleted += batch.length
+  }
+  return { deleted, error: null }
 }
 
 /**

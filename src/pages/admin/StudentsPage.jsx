@@ -12,6 +12,7 @@ import ClassLeadersModal from '../../components/students/ClassLeadersModal'
 import { leaderBadgesByStudent } from '../../lib/classLeaders'
 import { downloadStudentList } from '../../lib/studentExport'
 import { parseZhongtaiSheet } from '../../lib/rosterSheet'
+import { readPageCache, writePageCache } from '../../lib/pageCache'
 
 // ── 下載模板 ─────────────────────────────────────────────────
 function downloadTemplate() {
@@ -67,10 +68,14 @@ async function exportStudents() {
 
 // ── 主頁面 ──────────────────────────────────────────────────
 export default function StudentsPage() {
-  const [students, setStudents] = useState([])
+  // 剛才看過就先顯示，背景再更新（見 pageCache.js）
+  const [students, setStudents] = useState(() => readPageCache('students') || [])
   const [search, setSearch] = useState('')
-  const [loading, setLoading] = useState(true)
-  const [dharmaNames, setDharmaNames] = useState(null) // { 學員編號: 法名 }；null＝還沒讀到，或資料庫還沒執行第 99 項（不顯示法名欄）
+  const [loading, setLoading] = useState(() => !readPageCache('students'))
+  const [refreshing, setRefreshing] = useState(() => (readPageCache('students') ? 'busy' : ''))
+  const firstLoad = useRef(true)
+  const loadSeq = useRef(0)
+  const [dharmaNames, setDharmaNames] = useState(() => readPageCache('dharmaNames') || null) // { 學員編號: 法名 }；null＝還沒讀到，或資料庫還沒執行第 99 項（不顯示法名欄）
   const [showInactive, setShowInactive] = useState(false)
 
   // 匯入狀態
@@ -117,22 +122,37 @@ export default function StudentsPage() {
 
   // 班級幹部（視窗見 components/students/ClassLeadersModal.jsx；姓名旁「班長／學長」標籤）
   const [leadersModal, setLeadersModal] = useState(false)
-  const [classLeaders, setClassLeaders] = useState([])
-  const loadLeaders = useCallback(async () => { const { leaders } = await getClassLeaders(); setClassLeaders(leaders) }, [])
+  const [classLeaders, setClassLeaders] = useState(() => readPageCache('classLeaders') || [])
+  const loadLeaders = useCallback(async () => {
+    const { leaders, error } = await getClassLeaders()
+    if (error) return
+    setClassLeaders(leaders)
+    writePageCache('classLeaders', leaders)
+  }, [])
   useEffect(() => { loadLeaders() }, [loadLeaders])
   const leaderBadges = useMemo(() => leaderBadgesByStudent(classLeaders, students), [classLeaders, students])
 
-  const load = useCallback(async (q = '') => {
-    setLoading(true)
-    const [{ students: data }, dharma] = await Promise.all([getAllStudents(q), getAllDharmaNames()])
+  const load = useCallback(async (q = '', { background = false } = {}) => {
+    const my = ++loadSeq.current
+    if (!background) setLoading(true)
+    const [{ students: data, error }, dharma] = await Promise.all([getAllStudents(q), getAllDharmaNames()])
+    if (my !== loadSeq.current) return // 期間又讀了一次（例如改了搜尋），以最後一次為準
+    if (background && error) { setRefreshing('error'); return }
+    const names = dharma.error ? null : dharma.names
     setStudents(data)
-    setDharmaNames(dharma.error ? null : dharma.names)
+    setDharmaNames(names)
     setLoading(false)
+    setRefreshing('')
+    if (!error && !q.trim()) { writePageCache('students', data); writePageCache('dharmaNames', names) }
   }, [])
 
   // 打開頁面立刻讀一次；輸入搜尋時等停下來 0.3 秒再讀
   useEffect(() => {
-    const t = setTimeout(() => load(search), search ? 300 : 0)
+    const t = setTimeout(() => {
+      const background = firstLoad.current && !search && !!readPageCache('students')
+      firstLoad.current = false
+      load(search, { background })
+    }, search ? 300 : 0)
     return () => clearTimeout(t)
   }, [search, load])
 
@@ -422,7 +442,7 @@ export default function StudentsPage() {
   const visibleStudents = showInactive ? students : students.filter(s => s.active !== false)
 
   return (
-    <AdminLayout>
+    <AdminLayout refreshing={refreshing}>
       {/* ── 單筆新增 Modal ── */}
       {leadersModal && <ClassLeadersModal onClose={() => setLeadersModal(false)} onSaved={loadLeaders} />}
       {addModal && <AddStudentModal onClose={() => setAddModal(false)} onSaved={() => load()} />}
@@ -991,7 +1011,7 @@ export default function StudentsPage() {
       ) : visibleStudents.length === 0 ? (
         <p className="text-gray-400 text-sm text-center py-12">找不到學員</p>
       ) : (
-        <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto">
+        <div className="bg-white rounded-xl border border-gray-200 overflow-x-auto" inert={refreshing ? '' : undefined}>
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-100 bg-gray-50">

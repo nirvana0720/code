@@ -1,22 +1,10 @@
 // 學員管理（軟刪除、匯入、名冊）
 // （由 src/lib/supabase.js 拆出；全站請照舊從 src/lib/supabase.js import）
 import { supabase, chunk } from './client'
+import { fetchAllRows } from './fetchRows'
 import { saveImportedDharmaNames } from './dharmaNames'
 import { SELF_ID_PREFIX } from '../../config/studentId'
 import { rocYearTaipei, nextSelfId } from '../studentIdHelpers'
-
-async function fetchAllRows(makeQuery, pageSize = 1000) {
-  let from = 0
-  const all = []
-  for (;;) {
-    const { data, error } = await makeQuery(from, from + pageSize - 1)
-    if (error) return { data: null, error }
-    all.push(...(data || []))
-    if (!data || data.length < pageSize) break
-    from += pageSize
-  }
-  return { data: all, error: null }
-}
 
 // ─── 學員管理（軟刪除）──────────────────────────────────────
 

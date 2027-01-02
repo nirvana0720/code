@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
+import { readPageCache, writePageCache } from '../../lib/pageCache'
 import AdminLayout from '../../components/AdminLayout'
 import {
   getRelationshipGroups,
@@ -178,28 +179,32 @@ function GroupModal({ group, students, onSave, onClose }) {
 // ─── 主頁面 ────────────────────────────────────────────────
 
 export default function RelationshipsPage() {
-  const [groups, setGroups] = useState([])
-  const [students, setStudents] = useState([])
-  const [loading, setLoading] = useState(true)
+  // 剛才看過就先顯示，背景再更新（見 pageCache.js）
+  const [groups, setGroups] = useState(() => readPageCache('relationshipGroups') || [])
+  const [students, setStudents] = useState(() => readPageCache('students') || [])
+  const [loading, setLoading] = useState(() => !readPageCache('relationshipGroups'))
+  const [refreshing, setRefreshing] = useState(() => (readPageCache('relationshipGroups') ? 'busy' : ''))
   const [error, setError] = useState('')
   const [modal, setModal] = useState(null)   // null | 'new' | group 物件
   const [expandedIds, setExpandedIds] = useState(new Set())
   const [search, setSearch] = useState('')
 
-  async function load() {
-    setLoading(true)
+  async function load({ background = false } = {}) {
+    if (!background) setLoading(true)
     const [gRes, sRes] = await Promise.all([
       getRelationshipGroups(),
       getAllStudents(),
     ])
-    if (gRes.error) setError(gRes.error)
-    else setGroups(gRes.groups)
-    if (sRes.error) setError(sRes.error)
-    else setStudents(sRes.students)
+    if (!gRes.error) { setGroups(gRes.groups); writePageCache('relationshipGroups', gRes.groups) }
+    if (!sRes.error) { setStudents(sRes.students); writePageCache('students', sRes.students) }
     setLoading(false)
+    const err = gRes.error || sRes.error
+    if (background && err) { setRefreshing('error'); return }
+    setRefreshing('')
+    if (err) setError(err)
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { load({ background: !!readPageCache('relationshipGroups') }) }, [])
 
   async function handleDelete(group) {
     if (!window.confirm(`確定要刪除群組「${group.name}」嗎？`)) return
@@ -222,8 +227,8 @@ export default function RelationshipsPage() {
   )
 
   return (
-    <AdminLayout>
-      <div className="space-y-5">
+    <AdminLayout refreshing={refreshing}>
+      <div className="space-y-5" inert={refreshing ? '' : undefined}>
         {/* 頁首 */}
         <div className="flex items-center justify-between gap-3">
           <div>

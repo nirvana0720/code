@@ -612,7 +612,9 @@ GRANT USAGE, SELECT ON SEQUENCE student_classes_id_seq TO authenticated;
 -- 14. 預設模板（回山 + 精舍）
 -- ════════════════════════════════════════════════════════════
 
-INSERT INTO event_templates (name, sort_order, session_fields, fields) VALUES
+-- 同名模板已經有就不再加（name 沒有唯一限制，不能靠 ON CONFLICT）
+INSERT INTO event_templates (name, sort_order, session_fields, fields)
+SELECT v.* FROM (VALUES
 
 ('回山模板', 1, '[]'::jsonb, '[
   {"field_key":"identity","field_label":"身分別","field_type":"radio","options":["義工","信眾"],"show_if":null,"required":true,"placeholder":null,"dashboard_role":"identity","option_meta":null},
@@ -638,7 +640,8 @@ INSERT INTO event_templates (name, sort_order, session_fields, fields) VALUES
   {"field_key":"volunteer_group","field_label":"組別","field_type":"radio","options":["心燈","照客","行堂","大寮","機動","環保","交通","司儀","梵唄","音響","攝影"],"show_if":{"identity":"義工"},"required":true,"placeholder":null,"dashboard_role":null,"option_meta":null}
 ]'::jsonb)
 
-ON CONFLICT DO NOTHING;
+) AS v(name, sort_order, session_fields, fields)
+WHERE NOT EXISTS (SELECT 1 FROM event_templates t WHERE t.name = v.name);
 
 
 -- ════════════════════════════════════════════════════════════
@@ -1644,7 +1647,9 @@ GRANT ALL ON TABLE event_templates TO authenticated;
 
 -- ── 插入內建模板 ─────────────────────────────────────────
 
-INSERT INTO event_templates (name, sort_order, fields) VALUES
+-- 同名模板已經有就不再加（name 沒有唯一限制，不能靠 ON CONFLICT）
+INSERT INTO event_templates (name, sort_order, fields)
+SELECT v.* FROM (VALUES
 
 ('回山模板', 1, '[
   {"field_key":"identity","field_label":"身分別","field_type":"radio","options":["義工","信眾"],"show_if":null,"required":true,"placeholder":null},
@@ -1668,7 +1673,10 @@ INSERT INTO event_templates (name, sort_order, fields) VALUES
   {"field_key":"need_lunch","field_label":"是否需要午齋","field_type":"boolean","options":[],"show_if":null,"required":true,"placeholder":null},
   {"field_key":"need_parking","field_label":"是否需要停車位","field_type":"boolean","options":[],"show_if":null,"required":true,"placeholder":null},
   {"field_key":"volunteer_group","field_label":"組別","field_type":"radio","options":["心燈","照客","行堂","大寮","機動","環保","交通","司儀","梵唄","音響","攝影"],"show_if":{"identity":"義工"},"required":true,"placeholder":null}
-]'::jsonb);
+]'::jsonb)
+
+) AS v(name, sort_order, fields)
+WHERE NOT EXISTS (SELECT 1 FROM event_templates t WHERE t.name = v.name);
 
 -- ------------------------------------------------------------
 -- [32/102] add_phase2_b.sql
